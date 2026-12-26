@@ -5,7 +5,7 @@
  */
 
 export type ParityType = "none" | "even" | "odd" | "mark" | "space";
-export type StopBitsType = 1 | 1.5 | 2;
+export type StopBitsType = 1 | 2;
 export type DataBitsType = 5 | 6 | 7 | 8;
 
 export type DiagnosticSeverity =

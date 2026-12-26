@@ -36,7 +36,14 @@ interface SimulationState {
   baudRate: number;
   dataBits: 8 | 7 | 6 | 5;
   parity: "none" | "even" | "odd" | "mark" | "space";
-  stopBits: 1 | 1.5 | 2;
+  stopBits: 1 | 2;
+
+  // Receiver config (independent when configured separately)
+  configureReceiverSeparately: boolean;
+  receiverBaudRate: number;
+  receiverDataBits: 8 | 7 | 6 | 5;
+  receiverParity: "none" | "even" | "odd" | "mark" | "space";
+  receiverStopBits: 1 | 2;
 
   // I²C config
   i2cClockFrequency: number;
@@ -68,12 +75,12 @@ type SimulationAction =
   | { type: "setBaudRate"; baudRate: number }
   | { type: "setDataBits"; dataBits: 8 | 7 | 6 | 5 }
   | { type: "setParity"; parity: "none" | "even" | "odd" | "mark" | "space" }
-  | { type: "setStopBits"; stopBits: 1 | 1.5 | 2 }
+  | { type: "setStopBits"; stopBits: 1 | 2 }
   | { type: "setConfigureReceiverSeparately"; configure: boolean }
   | { type: "setReceiverBaudRate"; baudRate: number }
   | { type: "setReceiverDataBits"; dataBits: 8 | 7 | 6 | 5 }
   | { type: "setReceiverParity"; parity: "none" | "even" | "odd" | "mark" | "space" }
-  | { type: "setReceiverStopBits"; stopBits: 1 | 1.5 | 2 }
+  | { type: "setReceiverStopBits"; stopBits: 1 | 2 }
   | { type: "setI2cClockFrequency"; clockFrequency: number }
   | { type: "setI2cAddress"; address: number }
   | { type: "setI2cDirection"; direction: "read" | "write" }
@@ -100,6 +107,11 @@ const initialState: SimulationState = {
   dataBits: 8,
   parity: "none",
   stopBits: 1,
+  configureReceiverSeparately: false,
+  receiverBaudRate: 9600,
+  receiverDataBits: 8,
+  receiverParity: "none",
+  receiverStopBits: 1,
   i2cClockFrequency: 100_000,
   i2cAddress: 0x50,
   i2cDirection: "write",
@@ -167,7 +179,12 @@ type StoreValue = SimulationState & {
   setBaudRate: (v: number) => void;
   setDataBits: (v: 8 | 7 | 6 | 5) => void;
   setParity: (v: "none" | "even" | "odd" | "mark" | "space") => void;
-  setStopBits: (v: 1 | 1.5 | 2) => void;
+  setStopBits: (v: 1 | 2) => void;
+  setConfigureReceiverSeparately: (v: boolean) => void;
+  setReceiverBaudRate: (v: number) => void;
+  setReceiverDataBits: (v: 8 | 7 | 6 | 5) => void;
+  setReceiverParity: (v: "none" | "even" | "odd" | "mark" | "space") => void;
+  setReceiverStopBits: (v: 1 | 2) => void;
   setI2cClockFrequency: (v: number) => void;
   setI2cAddress: (v: number) => void;
   setI2cDirection: (v: "read" | "write") => void;
@@ -197,7 +214,12 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const setBaudRate = useCallback((v: number) => dispatch({ type: "setBaudRate", baudRate: v }), []);
   const setDataBits = useCallback((v: 8 | 7 | 6 | 5) => dispatch({ type: "setDataBits", dataBits: v }), []);
   const setParity = useCallback((v: "none" | "even" | "odd" | "mark" | "space") => dispatch({ type: "setParity", parity: v }), []);
-  const setStopBits = useCallback((v: 1 | 1.5 | 2) => dispatch({ type: "setStopBits", stopBits: v }), []);
+  const setStopBits = useCallback((v: 1 | 2) => dispatch({ type: "setStopBits", stopBits: v }), []);
+  const setConfigureReceiverSeparately = useCallback((v: boolean) => dispatch({ type: "setConfigureReceiverSeparately", configure: v }), []);
+  const setReceiverBaudRate = useCallback((v: number) => dispatch({ type: "setReceiverBaudRate", baudRate: v }), []);
+  const setReceiverDataBits = useCallback((v: 8 | 7 | 6 | 5) => dispatch({ type: "setReceiverDataBits", dataBits: v }), []);
+  const setReceiverParity = useCallback((v: "none" | "even" | "odd" | "mark" | "space") => dispatch({ type: "setReceiverParity", parity: v }), []);
+  const setReceiverStopBits = useCallback((v: 1 | 2) => dispatch({ type: "setReceiverStopBits", stopBits: v }), []);
   const setI2cClockFrequency = useCallback((v: number) => dispatch({ type: "setI2cClockFrequency", clockFrequency: v }), []);
   const setI2cAddress = useCallback((v: number) => dispatch({ type: "setI2cAddress", address: v }), []);
   const setI2cDirection = useCallback((v: "read" | "write") => dispatch({ type: "setI2cDirection", direction: v }), []);
@@ -219,10 +241,17 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       body.sender.dataBits = state.dataBits;
       body.sender.parity = state.parity;
       body.sender.stopBits = state.stopBits;
-      body.receiver.baudRate = state.baudRate;
-      body.receiver.dataBits = state.dataBits;
-      body.receiver.parity = state.parity;
-      body.receiver.stopBits = state.stopBits;
+      if (state.configureReceiverSeparately) {
+        body.receiver.baudRate = state.receiverBaudRate;
+        body.receiver.dataBits = state.receiverDataBits;
+        body.receiver.parity = state.receiverParity;
+        body.receiver.stopBits = state.receiverStopBits;
+      } else {
+        body.receiver.baudRate = state.baudRate;
+        body.receiver.dataBits = state.dataBits;
+        body.receiver.parity = state.parity;
+        body.receiver.stopBits = state.stopBits;
+      }
 
       const result = await api.simulateUart(body);
       dispatch({ type: "setSimulation", simulation: result });
@@ -246,7 +275,7 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     } finally {
       dispatch({ type: "setLoading", loading: false });
     }
-  }, [state.payload, state.payloadFormat, state.baudRate, state.dataBits, state.parity, state.stopBits]);
+  }, [state.payload, state.payloadFormat, state.baudRate, state.dataBits, state.parity, state.stopBits, state.configureReceiverSeparately, state.receiverBaudRate, state.receiverDataBits, state.receiverParity, state.receiverStopBits]);
 
   const simulateI2c = useCallback(async () => {
     dispatch({ type: "setLoading", loading: true });
@@ -369,6 +398,11 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       setDataBits,
       setParity,
       setStopBits,
+      setConfigureReceiverSeparately,
+      setReceiverBaudRate,
+      setReceiverDataBits,
+      setReceiverParity,
+      setReceiverStopBits,
       setI2cClockFrequency,
       setI2cAddress,
       setI2cDirection,
@@ -396,6 +430,11 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       setDataBits,
       setParity,
       setStopBits,
+      setConfigureReceiverSeparately,
+      setReceiverBaudRate,
+      setReceiverDataBits,
+      setReceiverParity,
+      setReceiverStopBits,
       setI2cClockFrequency,
       setI2cAddress,
       setI2cDirection,

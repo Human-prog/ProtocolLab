@@ -76,12 +76,63 @@ export function ConfigPanel() {
         </div>
         <div>
           <label className="label">Stop bits</label>
-          <select className="select" value={stopBits} onChange={(e) => setStopBits(Number(e.target.value) as any)}>
+          <select className="select" value={stopBits} onChange={(e) => setStopBits(Number(e.target.value) as 1 | 2)}>
             <option value={1}>1</option>
-            <option value={1.5}>1.5</option>
             <option value={2}>2</option>
           </select>
         </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={configureReceiverSeparately}
+            onChange={(e) => setConfigureReceiverSeparately(e.target.checked)}
+            className="rounded bg-neutral-700 border-neutral-600 text-accent-500 focus:ring-accent-500"
+          />
+          <label className="text-xs text-neutral-300 cursor-pointer">Configure receiver separately</label>
+        </div>
+        {configureReceiverSeparately && (
+          <div className="grid grid-cols-2 gap-3 border-t border-neutral-700 pt-3">
+            <div>
+              <label className="label">Receiver baud rate</label>
+              <input
+                type="number"
+                className="input"
+                value={receiverBaudRate}
+                onChange={(e) => setReceiverBaudRate(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="label">Receiver data bits</label>
+              <select
+                className="select"
+                value={receiverDataBits}
+                onChange={(e) => setReceiverDataBits(Number(e.target.value) as 8 | 7 | 6 | 5)}
+              >
+                <option value={8}>8</option>
+                <option value={7}>7</option>
+                <option value={6}>6</option>
+                <option value={5}>5</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Receiver parity</label>
+              <select className="select" value={receiverParity} onChange={(e) => setReceiverParity(e.target.value as any)}>
+                <option value="none">None</option>
+                <option value="even">Even</option>
+                <option value="odd">Odd</option>
+                <option value="mark">Mark</option>
+                <option value="space">Space</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Receiver stop bits</label>
+              <select className="select" value={receiverStopBits} onChange={(e) => setReceiverStopBits(Number(e.target.value) as 1 | 2)}>
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+              </select>
+            </div>
+          </div>
+        )}
         <div>
           <label className="label">Payload (text)</label>
           <textarea
