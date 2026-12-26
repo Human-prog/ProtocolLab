@@ -255,6 +255,47 @@ def test_diagnose_without_events_uses_stored_record():
     assert "diagnostics" in data
 
 
+def test_diagnose_ignores_mismatched_client_events():
+    """Wrong events for a valid id must not change the diagnosis (server-only evidence)."""
+    fault_payload = {
+        "protocol": "uart",
+        "payload": "A",
+        "payloadFormat": "text",
+        "sender": {"label": "TX", "baudRate": 9600, "dataBits": 8, "parity": "none", "stopBits": 1},
+        "receiver": {"label": "RX", "baudRate": 115200, "dataBits": 8, "parity": "none", "stopBits": 1},
+    }
+    fault_resp = client.post("/api/v1/uart/simulate", json=fault_payload)
+    assert fault_resp.status_code == 200, fault_resp.text
+    sim_id = fault_resp.json()["simulationId"]
+
+    clean_payload = {
+        "protocol": "uart",
+        "payload": "A",
+        "payloadFormat": "text",
+        "sender": {"label": "TX", "baudRate": 9600, "dataBits": 8, "parity": "none", "stopBits": 1},
+        "receiver": {"label": "RX", "baudRate": 9600, "dataBits": 8, "parity": "none", "stopBits": 1},
+    }
+    clean_resp = client.post("/api/v1/uart/simulate", json=clean_payload)
+    assert clean_resp.status_code == 200, clean_resp.text
+    clean_events = clean_resp.json()["events"]
+
+    baseline = client.post("/api/v1/uart/diagnose", json={"simulationId": sim_id})
+    assert baseline.status_code == 200, baseline.text
+    baseline_diag = baseline.json()["diagnostics"]
+    assert any(d["diagnosticId"] == "UART-BAUD-MISMATCH" for d in baseline_diag)
+
+    poisoned = client.post(
+        "/api/v1/uart/diagnose",
+        json={"simulationId": sim_id, "events": clean_events},
+    )
+    assert poisoned.status_code == 200, poisoned.text
+    poisoned_diag = poisoned.json()["diagnostics"]
+    assert poisoned_diag == baseline_diag, (
+        "client-supplied events changed the diagnosis: "
+        f"{poisoned_diag} != {baseline_diag}"
+    )
+
+
 # ---------------------------------------------------------------------------
 # I²C API tests
 # ---------------------------------------------------------------------------
