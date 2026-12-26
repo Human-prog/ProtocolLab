@@ -13,6 +13,8 @@ import type {
   I2cSimulateRequest,
   I2cSimulateResponse,
   I2cFaultRequest,
+  I2cDiagnoseRequest,
+  I2cDiagnoseResponse,
 } from "@/types/events";
 
 const API_BASE = "/api/v1";
@@ -68,14 +70,11 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  diagnoseI2c: (body: UartDiagnoseRequest) =>
-    request<{ simulationId: string; diagnostics: any[] }>(
-      `${API_BASE}/i2c/diagnose`,
-      {
-        method: "POST",
-        body: JSON.stringify(body),
-      }
-    ),
+  diagnoseI2c: (body: I2cDiagnoseRequest) =>
+    request<I2cDiagnoseResponse>(`${API_BASE}/i2c/diagnose`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };
 
 export type {
@@ -89,6 +88,8 @@ export type {
   I2cSimulateResponse,
   I2cConfig,
   I2cFaultRequest,
+  I2cDiagnoseRequest,
+  I2cDiagnoseResponse,
   SimulationEvent,
   UartFrame,
   DiagnosticResult,

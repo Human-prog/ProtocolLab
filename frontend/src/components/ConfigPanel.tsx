@@ -29,6 +29,8 @@ export function ConfigPanel() {
     setReceiverStopBits,
   } = useSimulationStore();
 
+  const STOP_BITS_OPTIONS = [1, 2] as const;
+
   return (
     <form onSubmit={(e) => { e.preventDefault(); simulate(); }} className="panel grid gap-3">
       <h2 className="text-sm font-semibold text-neutral-200 mb-1">UART Configuration</h2>
@@ -76,9 +78,19 @@ export function ConfigPanel() {
         </div>
         <div>
           <label className="label">Stop bits</label>
-          <select className="select" value={stopBits} onChange={(e) => setStopBits(Number(e.target.value) as 1 | 2)}>
-            <option value={1}>1</option>
-            <option value={2}>2</option>
+          <select
+            className="select"
+            value={stopBits}
+            onChange={(e) => {
+              const next = STOP_BITS_OPTIONS.find((v) => v === Number(e.target.value));
+              if (next !== undefined) setStopBits(next);
+            }}
+          >
+            {STOP_BITS_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
           </select>
         </div>
         <div className="flex items-center gap-2">
@@ -126,9 +138,19 @@ export function ConfigPanel() {
             </div>
             <div>
               <label className="label">Receiver stop bits</label>
-              <select className="select" value={receiverStopBits} onChange={(e) => setReceiverStopBits(Number(e.target.value) as 1 | 2)}>
-                <option value={1}>1</option>
-                <option value={2}>2</option>
+              <select
+                className="select"
+                value={receiverStopBits}
+                onChange={(e) => {
+                  const next = STOP_BITS_OPTIONS.find((v) => v === Number(e.target.value));
+                  if (next !== undefined) setReceiverStopBits(next);
+                }}
+              >
+                {STOP_BITS_OPTIONS.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

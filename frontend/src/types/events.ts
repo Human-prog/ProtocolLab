@@ -185,3 +185,13 @@ export interface I2cFaultRequest {
   faultType: string;
   faultConfig: Record<string, unknown>;
 }
+
+export interface I2cDiagnoseRequest {
+  simulationId: string;
+  events?: SimulationEvent[]; // accepted for compatibility, never used as evidence
+}
+
+export interface I2cDiagnoseResponse {
+  simulationId: string;
+  diagnostics: DiagnosticResult[];
+}
