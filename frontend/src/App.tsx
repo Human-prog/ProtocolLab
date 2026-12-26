@@ -1,7 +1,10 @@
 import { SimulationProvider, useSimulationStore } from "@/store/simulationStore";
 import { ConfigPanel } from "@/components/ConfigPanel";
+import { I2cConfigPanel } from "@/components/I2cConfigPanel";
 import { WaveformViewer } from "@/components/WaveformViewer";
+import { I2cWaveformViewer } from "@/components/I2cWaveformViewer";
 import { DecodingPanel } from "@/components/DecodingPanel";
+import { I2cDecodingPanel } from "@/components/I2cDecodingPanel";
 import { DiagnosticsPanel } from "@/components/DiagnosticsPanel";
 import { FaultInjectionPanel } from "@/components/FaultInjectionPanel";
 
@@ -14,7 +17,7 @@ export default function App() {
 }
 
 function InnerApp() {
-  const { state, loading } = useSimulationStore();
+  const { protocol, setProtocol, simulation, loading } = useSimulationStore();
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -27,9 +30,26 @@ function InnerApp() {
             </span>
           </div>
           <nav className="flex gap-4 text-xs text-neutral-400">
-            <a href="#" className="text-accent-400 underline underline-offset-4">
-              Simulator
-            </a>
+            <button
+              onClick={() => setProtocol("uart")}
+              className={`px-2 py-1 text-xs rounded border transition-colors ${
+                protocol === "uart"
+                  ? "bg-accent-600 text-white border-transparent"
+                  : "bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700"
+              }`}
+            >
+              UART
+            </button>
+            <button
+              onClick={() => setProtocol("i2c")}
+              className={`px-2 py-1 text-xs rounded border transition-colors ${
+                protocol === "i2c"
+                  ? "bg-accent-600 text-white border-transparent"
+                  : "bg-neutral-800 text-neutral-400 border-neutral-700 hover:bg-neutral-700"
+              }`}
+            >
+              I²C
+            </button>
           </nav>
         </div>
       </header>
@@ -37,9 +57,9 @@ function InnerApp() {
       <main className="flex-1 max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: configuration & controls */}
         <section className="lg:col-span-4 grid gap-6">
-          <ConfigPanel />
+          {protocol === "uart" ? <ConfigPanel /> : <I2cConfigPanel />}
 
-          {state.simulation ? (
+          {simulation ? (
             <div className="grid gap-3">
               <FaultInjectionPanel />
               <DiagnosticsPanel />
@@ -52,16 +72,21 @@ function InnerApp() {
           <div className="panel flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold text-neutral-200">Waveform</h2>
-              {state.simulation && (
+              {simulation && (
                 <span className="text-xs text-accent-400">
-                  {state.simulation.frames.length} frame(s) ·
-                  {state.simulation.timing.baudRate} baud
+                  {protocol === "uart"
+                    ? `${(simulation as any).frames.length} frame(s) · ${(simulation as any).timing.baudRate} baud`
+                    : `${(simulation as any).transactions.length} transaction(s) · ${(simulation as any).timing.clockFrequency} Hz`}
                 </span>
               )}
             </div>
             <div className="flex-1 min-h-0 relative overflow-auto">
-              {state.simulation ? (
-                <WaveformViewer events={state.simulation.events} />
+              {simulation ? (
+                protocol === "uart" ? (
+                  <WaveformViewer events={simulation.events as any[]} />
+                ) : (
+                  <I2cWaveformViewer events={simulation.events as any[]} />
+                )
               ) : (
                 <div className="flex h-full flex-col items-center justify-center text-neutral-600">
                   <p>No simulation yet</p>
@@ -75,8 +100,12 @@ function InnerApp() {
 
           <div className="lg:col-span-2 panel grid gap-4">
             <h2 className="text-sm font-semibold text-neutral-200">Decoding</h2>
-            {state.simulation ? (
-              <DecodingPanel simulation={state.simulation} />
+            {simulation ? (
+              protocol === "uart" ? (
+                <DecodingPanel simulation={simulation as any} />
+              ) : (
+                <I2cDecodingPanel simulation={simulation as any} />
+              )
             ) : (
               <p className="text-xs text-neutral-600">No decoded data.</p>
             )}

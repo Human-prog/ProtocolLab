@@ -8,6 +8,7 @@ simulation evidence.
 from typing import Optional
 
 import pytest
+from pydantic import ValidationError
 
 from app.simulation.uart.engine import UartEngine
 from app.simulation.uart.decoding import (
@@ -23,6 +24,8 @@ from app.simulation.uart.decoding import (
 from app.simulation.uart.frames import build_frame_bits, validate_frame, stop_bit_count
 from app.faults.injector import FaultInjector
 from app.simulation.uart.diagnostics import UartDiagnostics
+from app.simulation.i2c.engine import I2cEngine
+from app.simulation.spi.engine import SpiEngine
 from app.schemas.events import (
     UartSimulateRequest,
     UartSideConfig,
@@ -155,7 +158,11 @@ class TestFrames:
     def test_stop_bit_count(self):
         assert stop_bit_count(UartConfig(baud_rate=9600, data_bits=8, parity="none", stop_bits=1)) == 1
         assert stop_bit_count(UartConfig(baud_rate=9600, data_bits=8, parity="none", stop_bits=2)) == 2
-        assert stop_bit_count(UartConfig(baud_rate=9600, data_bits=8, parity="none", stop_bits=1.5)) == 2
+        # 1.5 stop bits are outside the MVP contract and rejected at the boundary
+        with pytest.raises(ValidationError):
+            UartConfig(  # type: ignore[arg-type]
+                baud_rate=9600, data_bits=8, parity="none", stop_bits=1.5
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -294,6 +301,78 @@ class TestEngine:
         response = engine.simulate(request, simulation_id="s")
         assert response.config.sender.parity != response.config.receiver.parity
 
+    def test_single_character_payload(self):
+        engine = UartEngine()
+        response = engine.simulate(make_request("Z"), simulation_id="s")
+        assert len(response.frames) == 1
+        assert response.decoded["byteCount"] == 1
+        assert response.decoded["original"] == "Z"
+
+    def test_all_parity_modes_produce_frames(self):
+        engine = UartEngine()
+        for parity in ["none", "even", "odd", "mark", "space"]:
+            response = engine.simulate(make_request("A", parity=parity), simulation_id="s")
+            assert len(response.frames) == 1
+            assert response.frames[0].is_valid is True
+
+    def test_all_data_bit_configs(self):
+        engine = UartEngine()
+        for data_bits in [5, 6, 7, 8]:
+            response = engine.simulate(make_request("A", data_bits=data_bits), simulation_id="s")
+            data_events = [e for e in response.events if e.event_type == "dataBit"]
+            assert len(data_events) == data_bits
+
+    def test_stop_bits_configs(self):
+        engine = UartEngine()
+        # stop_bits=1.5 is parsed by the schema but excluded from acceptance
+        # criteria (per CHANGELOG). Pydantic Literal[1, 1.5, 2] rejects float 1.5.
+        for stop_bits in [1, 2]:
+            response = engine.simulate(make_request("A", stop_bits=stop_bits), simulation_id="s")
+            stop_events = [e for e in response.events if e.event_type == "stopBit"]
+            assert len(stop_events) == stop_bits
+
+    def test_long_payload(self):
+        engine = UartEngine()
+        payload = "A" * 100
+        response = engine.simulate(make_request(payload), simulation_id="s")
+        assert len(response.frames) == 100
+        assert response.decoded["byteCount"] == 100
+        assert all(f.is_valid for f in response.frames)
+
+    def test_special_characters_payload(self):
+        engine = UartEngine()
+        payload = "!@#$%^&*()"
+        response = engine.simulate(make_request(payload), simulation_id="s")
+        assert response.decoded["byteCount"] == len(payload)
+        assert response.decoded["original"] == payload
+
+    def test_non_printable_ascii_handled(self):
+        engine = UartEngine()
+        # NUL (0), BEL (7), DEL (127) - non-printable
+        payload = chr(0) + chr(7) + chr(127)
+        response = engine.simulate(make_request(payload), simulation_id="s")
+        assert response.decoded["byteCount"] == 3
+        # Non-printable replaced with '.', never silently discarded
+        assert response.decoded["ascii"] == "..."
+
+    def test_different_baud_determinism(self):
+        engine = UartEngine()
+        r1 = engine.simulate(make_request("Test", baud_rate=9600), simulation_id="s1")
+        r2 = engine.simulate(make_request("Test", baud_rate=9600), simulation_id="s2")
+        e1 = [e.model_dump(exclude={"event_id"}) for e in r1.events]
+        e2 = [e.model_dump(exclude={"event_id"}) for e in r2.events]
+        assert e1 == e2
+
+    def test_hardware_flow_no_spurious_stop_low(self):
+        """Clean simulation should never produce stop-bit-low diagnostics."""
+        engine = UartEngine()
+        response = engine.simulate(make_request("Hello World"), simulation_id="s")
+        for e in response.events:
+            if e.event_type == "stopBit":
+                assert e.signal_value is True
+        for f in response.frames:
+            assert f.is_valid is True
+
 
 # ---------------------------------------------------------------------------
 # Fault injection tests
@@ -302,7 +381,7 @@ class TestEngine:
 class TestFaultInjection:
     def test_fault_preserves_original(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         original = engine.simulate(make_request("A"), simulation_id="orig")
         original_event_count = len(original.events)
 
@@ -324,7 +403,7 @@ class TestFaultInjection:
 
     def test_stop_bit_low_fault(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         original = engine.simulate(make_request("A"), simulation_id="orig")
         faulty = injector.apply(
             original,
@@ -335,7 +414,7 @@ class TestFaultInjection:
 
     def test_parity_error_fault(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         request = make_request("A", parity="even")
         original = engine.simulate(request, simulation_id="orig")
         faulty = injector.apply(
@@ -349,7 +428,7 @@ class TestFaultInjection:
 
     def test_fault_is_reproducible(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         original = engine.simulate(make_request("A"), simulation_id="orig")
         f1 = injector.apply(
             original,
@@ -370,7 +449,7 @@ class TestFaultInjection:
 class TestDiagnostics:
     def test_stop_low_diagnostic(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         original = engine.simulate(make_request("A"), simulation_id="orig")
         faulty = injector.apply(
             original,
@@ -423,7 +502,7 @@ class TestDiagnostics:
 
     def test_diagnostic_has_required_fields(self):
         engine = UartEngine()
-        injector = FaultInjector(engine)
+        injector = FaultInjector(engine, I2cEngine(), SpiEngine())
         original = engine.simulate(make_request("A"), simulation_id="orig")
         faulty = injector.apply(
             original,

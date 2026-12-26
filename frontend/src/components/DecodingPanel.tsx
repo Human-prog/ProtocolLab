@@ -1,4 +1,6 @@
-export function DecodingPanel({ simulation }: { simulation: any }) {
+import type { UartSimulateResponse } from "@/api/client";
+
+export function DecodingPanel({ simulation }: { simulation: UartSimulateResponse }) {
   const { decoded, timing, frames } = simulation;
 
   return (

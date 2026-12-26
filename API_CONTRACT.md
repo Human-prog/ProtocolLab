@@ -76,6 +76,129 @@ Response:
 }
 ```
 
+## SPI — Simulate
+
+`POST /api/v1/spi/simulate`
+
+Request body:
+```json
+{
+  "protocol": "spi",
+  "config": {
+    "clockFrequency": 1000000,
+    "cpol": false,
+    "cpha": false,
+    "bitOrder": "msb",
+    "chipSelect": true,
+    "dataBytes": [0x42, 0x43],
+    "numBytesToRead": 1
+  }
+}
+```
+
+Response:
+```json
+{
+  "simulationId": "string",
+  "protocol": "spi",
+  "config": { ... echo of config ... },
+  "events": [ { ... SimulationEvent ... } ],
+  "transactions": [ { ... SPITransaction ... } ],
+  "decoded": { "mode": 0, "cpol": false, "cpha": false, "bitOrder": "msb", "chipSelect": true, "mosiHex": "...", "mosiAscii": "...", "mosiBinary": "...", "misoHex": "...", "misoAscii": "...", "byteCount": 2 },
+  "timing": { "clockFrequency": 1000000, "clockPeriod": 0.000001, "totalBits": 16, "totalDuration": 0.000032 }
+}
+```
+
+## SPI — Fault Injection
+
+`POST /api/v1/spi/fault`
+
+Request body:
+```json
+{
+  "simulationId": "string",
+  "faultType": "cpolMismatch",
+  "faultConfig": {}
+}
+```
+
+Response: same shape as simulate, with `appliedFault` recorded.
+
+## SPI — Diagnostics
+
+`POST /api/v1/spi/diagnose`
+
+Request body:
+```json
+{
+  "simulationId": "string",
+  "events": [ ... ]
+}
+```
+
+Response:
+```json
+{
+  "simulationId": "string",
+  "diagnostics": [ { ... DiagnosticResult ... } ]
+}
+```
+
+## I²C — Simulate
+
+`POST /api/v1/i2c/simulate`
+
+Request body:
+```json
+{
+  "protocol": "i2c",
+  "config": {
+    "clockFrequency": 100000,
+    "address": 0x50,
+    "direction": "write",
+    "data_bytes": [0x42],
+    "num_bytes_to_read": 1
+  }
+}
+```
+
+Response: same shape as SPI simulate, with I²C-specific decoded and timing fields.
+
+## I²C — Fault Injection
+
+`POST /api/v1/i2c/fault`
+
+Request body:
+```json
+{
+  "simulationId": "string",
+  "faultType": "stopMissing",
+  "faultConfig": {}
+}
+```
+
+Response: same shape as simulate, with `appliedFault` recorded.
+
+## I²C — Diagnostics
+
+`POST /api/v1/i2c/diagnose`
+
+Request body:
+```json
+{
+  "simulationId": "string",
+  "events": [ ... ]
+}
+```
+
+Response:
+```json
+{
+  "simulationId": "string",
+  "diagnostics": [ { ... DiagnosticResult ... } ]
+}
+```
+
 ## SimulationEvent (shared Pydantic / TypeScript)
 
 | Field | Type | Required | Notes |
@@ -118,6 +241,58 @@ Response:
 | rootCause | string | no |
 | explanation | string | yes |
 | suggestedCorrection | string | yes |
+
+## SPITransaction
+
+| Field | Type | Required |
+|-------|------|----------|
+| transactionIndex | number | yes |
+| chipSelectActive | boolean | yes |
+| clockPolarity | boolean | yes |
+| clockPhase | boolean | yes |
+| bitOrder | string | yes | "msb" \| "lsb" |
+| mosiBytes | boolean[][] | yes |
+| misoBytes | boolean[][] | yes |
+| isValid | boolean | yes |
+| validationErrors | string[] | yes |
+
+## SPI Fault Types
+
+| Fault Type | Description |
+|------------|-------------|
+| cpolMismatch | Toggle clock polarity (idle low ↔ idle high) |
+| cphaMismatch | Toggle clock phase (leading ↔ trailing edge) |
+| csGlitch | Deassert chip select mid-transaction |
+| mosiStuckLow | Drive MOSI low for all data bits |
+| misoStuckLow | Drive MISO low for all data bits |
+| sclkStuckLow | Drive SCLK low for all clock transitions |
+| bitOrderMismatch | Toggle bit order (MSB-first ↔ LSB-first) |
+| glitchOnMosi | Invert the first MOSI data bit |
+
+## I²C Fault Types
+
+| Fault Type | Description |
+|------------|-------------|
+| nackOnAddress | Force address ACK to NACK |
+| nackOnData | Force first data ACK to NACK |
+| startMissing | Remove START condition |
+| stopMissing | Remove STOP condition |
+| addressNack | Alias for nackOnAddress |
+| sdaStuckLow | Drive SDA low for all bits |
+| sclStuckLow | Drive SCL low for all clock transitions |
+| glitchOnSda | Invert the first SDA data/address bit |
+
+## UART Fault Types
+
+| Fault Type | Description |
+|------------|-------------|
+| baudMismatch | Change receiver baud rate (2× sender) |
+| parityMismatch | Change receiver parity |
+| parityError | Invert parity bit(s) |
+| stopBitLow | Drive stop bit(s) low |
+| dataBitCorrupt | Corrupt a specific data bit |
+| missingStopBit | Remove stop bit(s) |
+| malformedFrame | Drop start bit → malformed |
 
 ## Error Responses
 

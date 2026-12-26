@@ -3,24 +3,45 @@ import { useSimulationStore } from "@/store/simulationStore";
 export function ConfigPanel() {
   const {
     payload,
+    payloadFormat,
     baudRate,
     dataBits,
     parity,
     stopBits,
+    configureReceiverSeparately,
+    receiverBaudRate,
+    receiverDataBits,
+    receiverParity,
+    receiverStopBits,
     loading,
     error,
     simulate,
     setPayload,
+    setPayloadFormat,
     setBaudRate,
     setDataBits,
     setParity,
     setStopBits,
+    setConfigureReceiverSeparately,
+    setReceiverBaudRate,
+    setReceiverDataBits,
+    setReceiverParity,
+    setReceiverStopBits,
   } = useSimulationStore();
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); simulate(); }} className="panel grid gap-3">
       <h2 className="text-sm font-semibold text-neutral-200 mb-1">UART Configuration</h2>
       <div className="grid gap-3">
+        <div>
+          <label className="label">Payload format</label>
+          <select className="select" value={payloadFormat} onChange={(e) => setPayloadFormat(e.target.value as any)}>
+            <option value="text">Text</option>
+            <option value="ascii">ASCII</option>
+            <option value="binary">Binary</option>
+            <option value="hex">Hexadecimal</option>
+          </select>
+        </div>
         <div>
           <label className="label">Baud rate</label>
           <input

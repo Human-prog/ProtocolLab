@@ -1,10 +1,12 @@
 import { useEffect, useRef, useCallback } from "react";
+import type { SimulationEvent } from "@/types/events";
 import { useSimulationStore } from "@/store/simulationStore";
 
 interface WaveformProps {
-  events: any[];
+  events: SimulationEvent[];
   width?: number;
   height?: number;
+  bitDuration?: number;
 }
 
 /**
@@ -22,6 +24,7 @@ export function WaveformViewer({
   events,
   width = 700,
   height = 220,
+  bitDuration: propBitDuration,
 }: WaveformProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const {
@@ -42,8 +45,14 @@ export function WaveformViewer({
   // Compute the time extent from events
   const maxTime =
     events.length > 0 ? Math.max(...events.map((e) => e.timestamp)) : 0;
-  const bitDuration =
-    events.length > 0 ? events[events.length - 1]?.timestamp / events.length : 0.0001;
+  // Use the provided bit duration from simulation timing; fall back to
+  // deriving it from consecutive data-bit events if not provided.
+  const derivedBitDuration =
+    events.length > 1
+      ? events[events.length - 1].timestamp /
+        Math.max(1, events.length - 1)
+      : 0.0001;
+  const bitDuration = propBitDuration ?? derivedBitDuration;
 
   // Unique signals (vertical lanes)
   const signals = Array.from(new Set(events.map((e) => e.signalName)));
@@ -75,7 +84,7 @@ export function WaveformViewer({
   useEffect(() => {
     if (!isPlaying || events.length === 0) return;
     const interval = setInterval(() => {
-      setStepIndex((i) => (i + 1) % events.length);
+      setStepIndex((stepIndex + 1) % events.length);
       setPlaybackPosition(
         events[(stepIndex + 1) % events.length]?.timestamp ?? null
       );
@@ -84,6 +93,18 @@ export function WaveformViewer({
   }, [isPlaying, events, stepIndex, setPlaybackPosition, setStepIndex]);
 
   const canvasWidth = Math.max(width, maxTime * zoom * 1000 + 200);
+
+  // Build a timestamp → bit label map from events (D0, D1, P, S)
+  const bitLabels = new Map<number, string>();
+  events.forEach((e) => {
+    let label: string | null = null;
+    if (e.eventType === "startBit") label = "S";
+    else if (e.eventType === "dataBit" && e.bitIndex != null)
+      label = `D${e.bitIndex - 1}`;
+    else if (e.eventType === "parityBit") label = "P";
+    else if (e.eventType === "stopBit") label = "S";
+    if (label) bitLabels.set(e.timestamp, label);
+  });
 
   return (
     <div
@@ -143,8 +164,8 @@ export function WaveformViewer({
           ref={svgRef}
           className="w-full h-full block"
           width={canvasWidth}
-          height={height}
-          viewBox={`0 0 ${canvasWidth} ${height}`}
+          height={height + 30}
+          viewBox={`0 0 ${canvasWidth} ${height + 30}`}
         >
           <defs>
             <marker
@@ -180,6 +201,7 @@ export function WaveformViewer({
               const t = i * bitDuration;
               const x = timeToX(t);
               const isBitBoundary = i % 1 === 0;
+              const bitLabel = bitLabels.get(t);
               return (
                 <g key={i}>
                   <line
@@ -191,16 +213,29 @@ export function WaveformViewer({
                     strokeWidth={isBitBoundary ? 1.5 : 1}
                   />
                   {isBitBoundary && (
-                    <text
-                      x={x}
-                      y={height - 8}
-                      fontSize="9"
-                      fill="#64748b"
-                      textAnchor="middle"
-                      dominantBaseline="alphabetic"
-                    >
-                      {t.toFixed(4)}
-                    </text>
+                    <g textAnchor="middle">
+                      <text
+                        x={x}
+                        y={height - 8}
+                        fontSize="9"
+                        fill="#64748b"
+                        dominantBaseline="alphabetic"
+                      >
+                        {t.toFixed(4)}
+                      </text>
+                      {bitLabel && (
+                        <text
+                          x={x}
+                          y={height + 10}
+                          fontSize="9"
+                          fill="#14b8a6"
+                          dominantBaseline="alphabetic"
+                          fontWeight="600"
+                        >
+                          {bitLabel}
+                        </text>
+                      )}
+                    </g>
                   )}
                 </g>
               );

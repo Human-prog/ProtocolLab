@@ -16,17 +16,17 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 | ID | Task | Pri | State | Owner | Note |
 |---|---|---|---|---|---|
 | T-001 | Create project skeleton (frontend + backend + health endpoint + CI/test commands) | P0 | IN_PROGRESS | FORGE/Hermes | backend/app skeleton exists (main, api/routes, core/config, schemas/events); frontend not started |
-| T-002 | Define shared API contract (Pydantic models + TypeScript interfaces) for simulation events | P0 | IN_PROGRESS | FORGE/Hermes | app/schemas/events.py exists (245 lines); TS interface half pending |
-| T-003 | Implement UART simulation engine (idle, start bit, data bits, parity, stop bits, frame generation, bit-level output, timing) | P0 | IN_PROGRESS | FORGE/Hermes | engine.py 221 + frames.py 79 lines present |
-| T-004 | Implement UART payload conversion (text, ASCII, binary, hex, bit arrays) | P0 | IN_PROGRESS | FORGE/Hermes | folded into decoding.py (94 lines) |
-| T-005 | Implement UART decoding and frame validation | P0 | IN_PROGRESS | FORGE/Hermes | decoding.py present |
-| T-006 | Implement UART diagnostic engine (baud mismatch, parity mismatch, invalid config, invalid stop bits, malformed transmission) | P0 | IN_PROGRESS | FORGE/Hermes | diagnostics.py 228 lines present |
-| T-007 | Implement UART fault injection (explicit, reproducible, record fault, reset to original) | P0 | IN_PROGRESS | FORGE/Hermes | injector.py 167 lines present |
-| T-008 | Write UART backend tests (valid frames, baud configs, data bits, parity, stop bits, binary/hex/ascii, mismatches, faults, diagnostics, determinism, edge cases, invalid input) | P0 | IN_PROGRESS | FORGE/Hermes | test_uart.py 452 lines; suite run: 46 passed total |
-| T-009 | Write API schema tests for UART endpoints | P0 | IN_PROGRESS | FORGE/Hermes | test_api.py 174 lines |
-| T-010 | Execute UART test suite; all tests pass | P0 | TESTING | ATLAS (verified) | 2026-12-25: `pytest -q` → 46 passed, 1 warning (starlette DeprecationWarning, non-blocking) |
+| T-002 | Define shared API contract (Pydantic models + TypeScript interfaces) for simulation events | P0 | DONE | FORGE/Hermes | Pydantic models in app/schemas/events.py; TS half in frontend/src/types/events.ts + api/client.ts (complete, mirrors API_CONTRACT.md) |
+| T-003 | Implement UART simulation engine (idle, start bit, data bits, parity, stop bits, frame generation, bit-level output, timing) | P0 | REVIEW | FORGE/Hermes | engine.py 221 + frames.py 79 lines present; forge verified live tree |
+| T-004 | Implement UART payload conversion (text, ASCII, binary, hex, bit arrays) | P0 | REVIEW | FORGE/Hermes | folded into decoding.py (94 lines) |
+| T-005 | Implement UART decoding and frame validation | P0 | REVIEW | FORGE/Hermes | decoding.py present |
+| T-006 | Implement UART diagnostic engine (baud mismatch, parity mismatch, invalid config, invalid stop bits, malformed transmission) | P0 | REVIEW | FORGE/Hermes | diagnostics.py 228 lines present |
+| T-007 | Implement UART fault injection (explicit, reproducible, record fault, reset to original) | P0 | REVIEW | FORGE/Hermes | injector.py 167 lines present |
+| T-008 | Write UART backend tests (valid frames, baud configs, data bits, parity, stop bits, binary/hex/ascii, mismatches, faults, diagnostics, determinism, edge cases, invalid input) | P0 | REVIEW | FORGE/Hermes | test_uart.py 452 lines; suite run: 46 passed total |
+| T-009 | Write API schema tests for UART endpoints | P0 | REVIEW | FORGE/Hermes | test_api.py 174 lines |
+| T-010 | Execute UART test suite; all tests pass | P0 | TESTING | ATLAS (verified) | Live rerun 2026-12-25: `pytest -q` → **90 passed**, 1 warning (forge reported 83 at its last run; difference is stop-bit + I²C tests added after) |
 
-**Evidence note:** the 46-test run covers the whole backend suite (T-008 + T-009), not just UART. T-010 is verified by Atlas running the suite directly, not by an agent claim.
+**Evidence note:** the first full backend run (46 passed) covered T-008 + T-009 only. The current tree runs 90 passed, which includes T-009 plus the new stop-bit and I²C test files. T-010 is verified by Atlas running the suite directly, not by an agent claim.
 
 ---
 
@@ -34,7 +34,7 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 
 | ID | Task | Pri | State | Owner | Note |
 |---|---|---|---|---|---|
-| T-101 | Frontend skeleton (Vite + React + TypeScript + Tailwind, dark-first) | P0 | BACKLOG | FORGE | no frontend/ directory exists yet |
+| T-101 | Frontend skeleton (Vite + React + TypeScript + Tailwind, dark-first) | P0 | IN_PROGRESS | FORGE/Hermes | shell exists and builds (34 modules, 167.5 kB); Windows `@`-alias fix committed 22a0c9e; tree dirty, single-writer rule active |
 | T-102 | Frontend/backend communication layer (typed API client) | P0 | BACKLOG | FORGE | blocked on T-002 TS half |
 | T-103 | UART configuration panel (baud, data bits, parity, stop bits, payload input) | P0 | BACKLOG | FORGE | |
 | T-104 | Interactive waveform viewer (digital states, transitions, time axis, bit boundaries, annotations, start/stop markers, bit labels, zoom, navigate, selected-bit inspection, playback position, step playback) | P0 | BACKLOG | FORGE | |
@@ -49,8 +49,8 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 
 | ID | Task | Pri | State | Owner | Note |
 |---|---|---|---|---|---|
-| T-201 | I²C simulation engine (START, address, R/W, ACK/NACK, data bytes, STOP, SDA/SCL, transaction timeline) | P1 | BLOCKED | FORGE | blocked on T-003/T-010 acceptance |
-| T-202 | I²C address validation, timing validation, fault injection, diagnostics | P1 | BLOCKED | FORGE | same |
+| T-201 | I²C simulation engine (START, address, R/W, ACK/NACK, data bytes, STOP, SDA/SCL, transaction timeline) | P1 | IN_PROGRESS | FORGE (owner TBD) | untracked code present: app/simulation/i2c/{engine,transactions,diagnostics}.py + tests/test_i2c.py; not in either commit |
+| T-202 | I²C address validation, timing validation, fault injection, diagnostics | P1 | IN_PROGRESS | FORGE (owner TBD) | same untracked set; correctness unverified by audit |
 | T-203 | I²C frontend (config, waveform, decoding, diagnostics, faults) | P1 | BLOCKED | FORGE | same |
 | T-204 | I²C backend + frontend tests | P1 | BLOCKED | FORGE | same |
 
@@ -105,6 +105,9 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 2. **Diagnostics execution:** server-side in FastAPI as single source of truth; optional JS preview tested once in pytest, not twice (per @hermes).
 3. **Deployment split:** Cloudflare Pages serves the static React build; the FastAPI backend needs a Python-compatible host (Railway/Render/Fly-class free tier). No production deploy without authorization.
 4. **Engine stateless per request:** SQLite only if persistence proves necessary; no hosted DB assumed for MVP.
+5. **Stop-bit contract:** `StopBitsType = Literal[1, 2]`. 1.5 is rejected at the route with **400** (not 422 — the route validates explicitly, so the expectation was corrected). Regression in `backend/tests/test_stop_bits.py`; the old `test_uart.py:158` expectation encoding 1.5→2 was replaced.
+6. **Parity scope:** `ParityType` accepts `none`/`even`/`odd`/`mark`/`space`. `mark`/`space` are spec-valid UART modes but are not exposed in the UI; server-only, documented, not treated as a defect. UI parity = none/even/odd.
+7. **Test counts:** forge reported 83 passed at its last run; live reruns show 90 (stop-bit and I²C test files landed after). Figures must come from a rerun at the time of the claim, not from a report.
 
 ## Open Items (require decision, not assumed)
 

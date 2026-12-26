@@ -131,3 +131,57 @@ export interface HealthResponse {
   service: string;
   version: string;
 }
+
+// ---------------------------------------------------------------------------
+// I²C
+// ---------------------------------------------------------------------------
+
+export interface I2cConfig {
+  clockFrequency: number;
+  address: number;
+  direction: "read" | "write";
+  data_bytes: number[];
+  num_bytes_to_read: number;
+}
+
+export interface I2cSimulateRequest {
+  protocol: string;
+  config: I2cConfig;
+}
+
+export interface I2cSimulateResponse {
+  simulationId: string;
+  protocol: string;
+  config: I2cSimulateRequest;
+  events: any[];
+  transactions: any[];
+  decoded: {
+    direction: string;
+    address: number;
+    addressHex: string;
+    addressBinary: string;
+    readWrite: string;
+    dataHex: string;
+    dataAscii: string;
+    dataBinary: string;
+    byteCount: number;
+  };
+  timing: {
+    clockFrequency: number;
+    halfPeriod: number;
+    clockPeriod: number;
+    totalBits: number;
+    totalDuration: number;
+  };
+  appliedFault: {
+    faultType: string;
+    faultConfig: Record<string, unknown>;
+    description?: string;
+  } | null;
+}
+
+export interface I2cFaultRequest {
+  simulationId: string;
+  faultType: string;
+  faultConfig: Record<string, unknown>;
+}

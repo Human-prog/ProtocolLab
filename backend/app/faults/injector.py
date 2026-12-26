@@ -1,10 +1,12 @@
-"""Fault injection for UART simulations.
+"""Fault injection for UART and I²C simulations.
 
 Faults are explicit, recorded, and reproducible. The original simulation is
 never mutated; a new simulation is produced with the fault applied.
 """
 
-from typing import Optional
+import copy
+import uuid
+from typing import Optional, Union
 
 from app.schemas.events import (
     UartSimulateResponse,
@@ -12,26 +14,85 @@ from app.schemas.events import (
     UartFaultRequest,
     UartSideConfig,
     UartConfig,
+    I2cSimulateResponse,
+    I2cSimulateRequest,
+    I2cFaultRequest,
+    I2cConfig,
+    SpiSimulateResponse,
+    SpiSimulateRequest,
+    SpiFaultRequest,
+    SpiConfig,
 )
 from app.simulation.uart.engine import UartEngine
+from app.simulation.i2c.engine import I2cEngine
+from app.simulation.spi.engine import SpiEngine
 
 
 class FaultInjector:
-    """Applies controlled, reproducible faults to UART simulations."""
+    """Applies controlled, reproducible faults to protocol simulations."""
 
-    def __init__(self, uart_engine: UartEngine) -> None:
+    def __init__(
+        self,
+        uart_engine: UartEngine,
+        i2c_engine: I2cEngine,
+        spi_engine: SpiEngine,
+    ) -> None:
         self.uart_engine = uart_engine
+        self.i2c_engine = i2c_engine
+        self.spi_engine = spi_engine
+
+    # ------------------------------------------------------------------
+    # Dispatch
+    # ------------------------------------------------------------------
 
     def apply(
         self,
-        original: UartSimulateResponse,
-        request: UartFaultRequest,
-    ) -> UartSimulateResponse:
+        original: Union[
+            UartSimulateResponse, I2cSimulateResponse, SpiSimulateResponse
+        ],
+        request: Union[UartFaultRequest, I2cFaultRequest, SpiFaultRequest],
+    ) -> Union[
+        UartSimulateResponse, I2cSimulateResponse, SpiSimulateResponse
+    ]:
         """Apply a fault and return a new (non-mutated) simulation response."""
+        protocol = original.protocol
         fault_type = request.fault_type
         fault_config = request.fault_config or {}
 
-        # Build a modified config based on the original request
+        if protocol == "uart":
+            return self._apply_uart(
+                original,  # type: ignore[arg-type]
+                request,  # type: ignore[arg-type]
+                fault_type,
+                fault_config,
+            )
+        if protocol == "i2c":
+            return self._apply_i2c(
+                original,  # type: ignore[arg-type]
+                request,  # type: ignore[arg-type]
+                fault_type,
+                fault_config,
+            )
+        if protocol == "spi":
+            return self._apply_spi(
+                original,  # type: ignore[arg-type]
+                request,  # type: ignore[arg-type]
+                fault_type,
+                fault_config,
+            )
+        raise ValueError(f"Unknown protocol: {protocol}")
+
+    # ------------------------------------------------------------------
+    # UART faults
+    # ------------------------------------------------------------------
+
+    def _apply_uart(
+        self,
+        original: UartSimulateResponse,
+        request: UartFaultRequest,
+        fault_type: str,
+        fault_config: dict,
+    ) -> UartSimulateResponse:
         new_sender = UartSideConfig(
             label=original.config.sender.label,
             baud_rate=original.config.sender.baud_rate,
@@ -53,47 +114,36 @@ class FaultInjector:
         }
 
         if fault_type == "baudMismatch":
-            # Change receiver baud rate to create a mismatch
             new_baud = int(fault_config.get("receiverBaudRate", new_sender.baud_rate * 2))
             new_receiver.baud_rate = new_baud
             applied_fault["description"] = (
                 f"Receiver baud rate changed to {new_baud} (sender: {new_sender.baud_rate})"
             )
-
         elif fault_type == "parityMismatch":
-            # Change receiver parity to create a mismatch
-            new_parity = fault_config.get("receiverParity", "even" if new_sender.parity != "even" else "odd")
+            new_parity = fault_config.get(
+                "receiverParity", "even" if new_sender.parity != "even" else "odd"
+            )
             new_receiver.parity = new_parity  # type: ignore[assignment]
             applied_fault["description"] = (
                 f"Receiver parity changed to {new_parity} (sender: {new_sender.parity})"
             )
-
         elif fault_type == "parityError":
-            # Corrupt the parity bit in the transmitted frames (applied at event level below)
             applied_fault["description"] = "Parity bit(s) corrupted in transmitted frames"
-
         elif fault_type == "stopBitLow":
-            # Drive stop bit(s) low
             applied_fault["description"] = "Stop bit(s) driven low"
-
         elif fault_type == "dataBitCorrupt":
-            # Corrupt a specific data bit
             bit_index = int(fault_config.get("bitIndex", 0))
             frame_index = int(fault_config.get("frameIndex", 0))
             applied_fault["description"] = (
                 f"Data bit {bit_index} in frame {frame_index} corrupted"
             )
-
         elif fault_type == "missingStopBit":
             applied_fault["description"] = "Stop bit removed from frames"
-
         elif fault_type == "malformedFrame":
             applied_fault["description"] = "Frame structure made malformed"
-
         else:
             applied_fault["description"] = f"Unknown fault type: {fault_type}"
 
-        # Re-simulate with modified config (for baudMismatch, parityMismatch)
         new_request = UartSimulateRequest(
             protocol="uart",
             payload=original.config.payload,
@@ -103,41 +153,24 @@ class FaultInjector:
         )
         response = self.uart_engine.simulate(new_request)
 
-        # Override simulation_id and mark the applied fault
-        response.simulation_id = str(__import__("uuid").uuid4())
+        response.simulation_id = str(uuid.uuid4())
         response.applied_fault = applied_fault
 
-        # For event-level faults (parityError, stopBitLow, dataBitCorrupt, missingStopBit),
-        # modify the events directly to introduce the observable difference
-        response.events = self._apply_event_faults(
-            response.events, fault_type, fault_config, response.frames
+        response.events = self._apply_uart_event_faults(
+            response.events, fault_type, fault_config
         )
-
         return response
 
-    def _apply_event_faults(
-        self,
-        events,
-        fault_type: str,
-        fault_config: dict,
-        frames,
-    ):
-        """Apply event-level faults without mutating the original list."""
-        import copy
-
+    def _apply_uart_event_faults(self, events, fault_type: str, fault_config: dict):
         events = copy.deepcopy(events)
 
         if fault_type == "stopBitLow":
-            # Drive all stop bits low
             for ev in events:
                 if ev.event_type == "stopBit":
                     ev.signal_value = False
-                    ev.actual_state = "low"
         elif fault_type == "missingStopBit":
-            # Remove stop bit events
             events = [ev for ev in events if ev.event_type != "stopBit"]
         elif fault_type == "parityError":
-            # Invert parity bit events
             for ev in events:
                 if ev.event_type == "parityBit":
                     ev.signal_value = not ev.signal_value
@@ -148,20 +181,271 @@ class FaultInjector:
             count = 0
             for ev in events:
                 if ev.event_type == "dataBit":
-                    if count == frame_index * 8 + bit_index:  # rough mapping
+                    if count == frame_index * 8 + bit_index:
                         ev.signal_value = not ev.signal_value
                         ev.data_value = str(int(ev.signal_value))
                         break
                     count += 1
         elif fault_type == "malformedFrame":
-            # Remove the start bit from the first frame to make it malformed
             removed = False
             result = []
             for ev in events:
                 if ev.event_type == "startBit" and not removed:
                     removed = True
-                    continue  # drop the start bit -> malformed
+                    continue
                 result.append(ev)
             events = result
+
+        return events
+
+    # ------------------------------------------------------------------
+    # I²C faults
+    # ------------------------------------------------------------------
+
+    def _apply_i2c(
+        self,
+        original: I2cSimulateResponse,
+        request: I2cFaultRequest,
+        fault_type: str,
+        fault_config: dict,
+    ) -> I2cSimulateResponse:
+        new_config = I2cConfig(
+            clock_frequency=original.config.config.clock_frequency,
+            address=original.config.config.address,
+            direction=original.config.config.direction,
+            data_bytes=list(original.config.config.data_bytes),
+            num_bytes_to_read=original.config.config.num_bytes_to_read,
+        )
+
+        applied_fault: dict = {
+            "faultType": fault_type,
+            "faultConfig": dict(fault_config),
+        }
+
+        if fault_type == "nackOnAddress":
+            applied_fault["description"] = "Slave NACKs the address"
+        elif fault_type == "nackOnData":
+            applied_fault["description"] = "Receiver NACKs a data byte"
+        elif fault_type == "startMissing":
+            applied_fault["description"] = "START condition removed"
+        elif fault_type == "stopMissing":
+            applied_fault["description"] = "STOP condition removed"
+        elif fault_type == "addressNack":
+            applied_fault["description"] = "Address NACKed"
+        elif fault_type == "sdaStuckLow":
+            applied_fault["description"] = "SDA line stuck low"
+        elif fault_type == "sclStuckLow":
+            applied_fault["description"] = "SCL line stuck low"
+        elif fault_type == "glitchOnSda":
+            applied_fault["description"] = "Glitch injected on SDA"
+        else:
+            applied_fault["description"] = f"Unknown fault type: {fault_type}"
+
+        new_request = I2cSimulateRequest(
+            protocol="i2c",
+            config=new_config,
+        )
+        response = self.i2c_engine.simulate(new_request)
+
+        response.simulation_id = str(uuid.uuid4())
+        response.applied_fault = applied_fault
+
+        response.events = self._apply_i2c_event_faults(
+            response.events, fault_type, fault_config, response.transactions
+        )
+        return response
+
+    def _apply_i2c_event_faults(
+        self, events, fault_type: str, fault_config: dict, transactions
+    ):
+        events = copy.deepcopy(events)
+
+        def ev_type(ev):
+            return ev.get("eventType") if isinstance(ev, dict) else ev.event_type
+
+        def ev_name(ev):
+            return ev.get("signalName") if isinstance(ev, dict) else ev.signal_name
+
+        if fault_type == "startMissing":
+            events = [ev for ev in events if ev_type(ev) != "startCondition"]
+        elif fault_type == "stopMissing":
+            events = [ev for ev in events if ev_type(ev) != "stopCondition"]
+        elif fault_type == "nackOnAddress":
+            # Force address ACK to NACK (SDA high during address ack)
+            for ev in events:
+                if ev_type(ev) == "addressAck":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = True
+                        ev["dataValue"] = "NACK"
+                    else:
+                        ev.signal_value = True
+                        ev.data_value = "NACK"
+        elif fault_type == "nackOnData":
+            # Force first data ACK to NACK
+            done = False
+            for ev in events:
+                if ev_type(ev) == "dataAck" and not done:
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = True
+                        ev["dataValue"] = "NACK"
+                    else:
+                        ev.signal_value = True
+                        ev.data_value = "NACK"
+                    done = True
+        elif fault_type == "sdaStuckLow":
+            for ev in events:
+                if ev_name(ev) == "SDA":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = False
+                    else:
+                        ev.signal_value = False
+        elif fault_type == "sclStuckLow":
+            for ev in events:
+                if ev_name(ev) == "SCL":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = False
+                    else:
+                        ev.signal_value = False
+        elif fault_type == "glitchOnSda":
+            # Invert the first SDA data bit event
+            for ev in events:
+                et = ev_type(ev)
+                if et == "dataBit" or et == "addressBit":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = not ev["signalValue"]
+                        ev["dataValue"] = str(int(ev["signalValue"]))
+                    else:
+                        ev.signal_value = not ev.signal_value
+                        ev.data_value = str(int(ev.signal_value))
+                    break
+
+        return events
+
+    # ------------------------------------------------------------------
+    # SPI faults
+    # ------------------------------------------------------------------
+
+    def _apply_spi(
+        self,
+        original: SpiSimulateResponse,
+        request: SpiFaultRequest,
+        fault_type: str,
+        fault_config: dict,
+    ) -> SpiSimulateResponse:
+        new_config = SpiConfig(
+            clock_frequency=original.config.config.clock_frequency,
+            cpol=original.config.config.cpol,
+            cpha=original.config.config.cpha,
+            bit_order=original.config.config.bit_order,
+            chip_select=original.config.config.chip_select,
+            data_bytes=list(original.config.config.data_bytes),
+            num_bytes_to_read=original.config.config.num_bytes_to_read,
+        )
+
+        applied_fault: dict = {
+            "faultType": fault_type,
+            "faultConfig": dict(fault_config),
+        }
+
+        if fault_type == "cpolMismatch":
+            new_config.cpol = not new_config.cpol
+            applied_fault["description"] = (
+                f"Clock polarity changed to CPOL={new_config.cpol}"
+            )
+        elif fault_type == "cphaMismatch":
+            new_config.cpha = not new_config.cpha
+            applied_fault["description"] = (
+                f"Clock phase changed to CPHA={new_config.cpha}"
+            )
+        elif fault_type == "csGlitch":
+            new_config.chip_select = False
+            applied_fault["description"] = "Chip select deasserted mid-transaction"
+        elif fault_type == "mosiStuckLow":
+            applied_fault["description"] = "MOSI line stuck low"
+        elif fault_type == "misoStuckLow":
+            applied_fault["description"] = "MISO line stuck low"
+        elif fault_type == "sclkStuckLow":
+            applied_fault["description"] = "SCLK line stuck low"
+        elif fault_type == "bitOrderMismatch":
+            new_config.bit_order = "lsb" if new_config.bit_order == "msb" else "msb"
+            applied_fault["description"] = (
+                f"Bit order changed to {new_config.bit_order}"
+            )
+        elif fault_type == "glitchOnMosi":
+            applied_fault["description"] = "Glitch injected on MOSI"
+        else:
+            applied_fault["description"] = f"Unknown fault type: {fault_type}"
+
+        new_request = SpiSimulateRequest(
+            protocol="spi",
+            config=new_config,
+        )
+        response = self.spi_engine.simulate(new_request)
+
+        response.simulation_id = str(uuid.uuid4())
+        response.applied_fault = applied_fault
+
+        response.events = self._apply_spi_event_faults(
+            response.events, fault_type, fault_config, response.transactions
+        )
+        return response
+
+    def _apply_spi_event_faults(
+        self, events, fault_type: str, fault_config: dict, transactions
+    ):
+        events = copy.deepcopy(events)
+
+        def ev_type(ev):
+            return ev.get("eventType") if isinstance(ev, dict) else ev.event_type
+
+        def ev_name(ev):
+            return ev.get("signalName") if isinstance(ev, dict) else ev.signal_name
+
+        if fault_type == "csGlitch":
+            # Re-assert CS (drive high) in the middle - remove later CS assertions
+            cs_events = [i for i, ev in enumerate(events) if ev_type(ev) == "chipSelect"]
+            if len(cs_events) > 1:
+                # Keep first CS low, drive rest high (simulating glitch)
+                for i in cs_events[1:]:
+                    if isinstance(events[i], dict):
+                        events[i]["signalValue"] = True
+                    else:
+                        events[i].signal_value = True
+        elif fault_type == "mosiStuckLow":
+            for ev in events:
+                if ev_name(ev) == "MOSI" and ev_type(ev) == "dataBit":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = False
+                        ev["dataValue"] = "0"
+                    else:
+                        ev.signal_value = False
+                        ev.data_value = "0"
+        elif fault_type == "misoStuckLow":
+            for ev in events:
+                if ev_name(ev) == "MISO" and ev_type(ev) == "dataBit":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = False
+                        ev["dataValue"] = "0"
+                    else:
+                        ev.signal_value = False
+                        ev.data_value = "0"
+        elif fault_type == "sclkStuckLow":
+            for ev in events:
+                if ev_name(ev) == "SCLK" and ev_type(ev) == "clockTransition":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = False
+                    else:
+                        ev.signal_value = False
+        elif fault_type == "glitchOnMosi":
+            # Invert the first MOSI data bit
+            for ev in events:
+                if ev_name(ev) == "MOSI" and ev_type(ev) == "dataBit":
+                    if isinstance(ev, dict):
+                        ev["signalValue"] = not ev["signalValue"]
+                        ev["dataValue"] = str(int(ev["signalValue"]))
+                    else:
+                        ev.signal_value = not ev.signal_value
+                        ev.data_value = str(int(ev.signal_value))
+                    break
 
         return events

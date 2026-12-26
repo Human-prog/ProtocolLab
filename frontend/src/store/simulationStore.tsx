@@ -12,6 +12,8 @@ import {
   type UartSimulateResponse,
   type UartSideConfig,
   type DiagnosticResult,
+  type I2cSimulateRequest,
+  type I2cSimulateResponse,
 } from "@/api/client";
 
 const defaultSide = (label: string): UartSideConfig => ({
@@ -23,15 +25,28 @@ const defaultSide = (label: string): UartSideConfig => ({
 });
 
 interface SimulationState {
-  // Config
+  // Protocol selection
+  protocol: "uart" | "i2c";
+
+  // UART config
   payload: string;
+  payloadFormat: "text" | "ascii" | "binary" | "hex";
+
+  // Sender config
   baudRate: number;
   dataBits: 8 | 7 | 6 | 5;
   parity: "none" | "even" | "odd" | "mark" | "space";
   stopBits: 1 | 1.5 | 2;
 
+  // I²C config
+  i2cClockFrequency: number;
+  i2cAddress: number;
+  i2cDirection: "read" | "write";
+  i2cDataBytes: number[];
+  i2cNumBytesToRead: number;
+
   // Results
-  simulation: UartSimulateResponse | null;
+  simulation: UartSimulateResponse | I2cSimulateResponse | null;
   appliedFault: { faultType: string; description: string } | null;
   diagnostics: DiagnosticResult[];
   error: string | null;
@@ -47,12 +62,24 @@ interface SimulationState {
 }
 
 type SimulationAction =
+  | { type: "setProtocol"; protocol: "uart" | "i2c" }
   | { type: "setPayload"; payload: string }
+  | { type: "setPayloadFormat"; payloadFormat: "text" | "ascii" | "binary" | "hex" }
   | { type: "setBaudRate"; baudRate: number }
   | { type: "setDataBits"; dataBits: 8 | 7 | 6 | 5 }
   | { type: "setParity"; parity: "none" | "even" | "odd" | "mark" | "space" }
   | { type: "setStopBits"; stopBits: 1 | 1.5 | 2 }
-  | { type: "setSimulation"; simulation: UartSimulateResponse }
+  | { type: "setConfigureReceiverSeparately"; configure: boolean }
+  | { type: "setReceiverBaudRate"; baudRate: number }
+  | { type: "setReceiverDataBits"; dataBits: 8 | 7 | 6 | 5 }
+  | { type: "setReceiverParity"; parity: "none" | "even" | "odd" | "mark" | "space" }
+  | { type: "setReceiverStopBits"; stopBits: 1 | 1.5 | 2 }
+  | { type: "setI2cClockFrequency"; clockFrequency: number }
+  | { type: "setI2cAddress"; address: number }
+  | { type: "setI2cDirection"; direction: "read" | "write" }
+  | { type: "setI2cDataBytes"; dataBytes: number[] }
+  | { type: "setI2cNumBytesToRead"; numBytesToRead: number }
+  | { type: "setSimulation"; simulation: UartSimulateResponse | I2cSimulateResponse }
   | { type: "setAppliedFault"; fault: { faultType: string; description: string } | null }
   | { type: "setDiagnostics"; diagnostics: DiagnosticResult[] }
   | { type: "setError"; error: string | null }
@@ -66,11 +93,18 @@ type SimulationAction =
   | { type: "reset" };
 
 const initialState: SimulationState = {
+  protocol: "uart",
   payload: "Hi",
+  payloadFormat: "text",
   baudRate: 9600,
   dataBits: 8,
   parity: "none",
   stopBits: 1,
+  i2cClockFrequency: 100_000,
+  i2cAddress: 0x50,
+  i2cDirection: "write",
+  i2cDataBytes: [0x42],
+  i2cNumBytesToRead: 1,
   simulation: null,
   appliedFault: null,
   diagnostics: [],
@@ -86,11 +120,18 @@ const initialState: SimulationState = {
 
 function reducer(state: SimulationState, action: SimulationAction): SimulationState {
   switch (action.type) {
+    case "setProtocol": return { ...state, protocol: action.protocol };
     case "setPayload": return { ...state, payload: action.payload };
+    case "setPayloadFormat": return { ...state, payloadFormat: action.payloadFormat };
     case "setBaudRate": return { ...state, baudRate: action.baudRate };
     case "setDataBits": return { ...state, dataBits: action.dataBits };
     case "setParity": return { ...state, parity: action.parity };
     case "setStopBits": return { ...state, stopBits: action.stopBits };
+    case "setI2cClockFrequency": return { ...state, i2cClockFrequency: action.clockFrequency };
+    case "setI2cAddress": return { ...state, i2cAddress: action.address };
+    case "setI2cDirection": return { ...state, i2cDirection: action.direction };
+    case "setI2cDataBytes": return { ...state, i2cDataBytes: action.dataBytes };
+    case "setI2cNumBytesToRead": return { ...state, i2cNumBytesToRead: action.numBytesToRead };
     case "setSimulation": return { ...state, simulation: action.simulation };
     case "setAppliedFault": return { ...state, appliedFault: action.fault };
     case "setDiagnostics": return { ...state, diagnostics: action.diagnostics };
@@ -118,19 +159,50 @@ function reducer(state: SimulationState, action: SimulationAction): SimulationSt
   }
 }
 
-const SimulationContext = createContext<{
-  state: SimulationState;
+type StoreValue = SimulationState & {
   dispatch: React.Dispatch<SimulationAction>;
-} | null>(null);
+  setProtocol: (v: "uart" | "i2c") => void;
+  setPayload: (v: string) => void;
+  setPayloadFormat: (v: "text" | "ascii" | "binary" | "hex") => void;
+  setBaudRate: (v: number) => void;
+  setDataBits: (v: 8 | 7 | 6 | 5) => void;
+  setParity: (v: "none" | "even" | "odd" | "mark" | "space") => void;
+  setStopBits: (v: 1 | 1.5 | 2) => void;
+  setI2cClockFrequency: (v: number) => void;
+  setI2cAddress: (v: number) => void;
+  setI2cDirection: (v: "read" | "write") => void;
+  setI2cDataBytes: (v: number[]) => void;
+  setI2cNumBytesToRead: (v: number) => void;
+  simulate: () => Promise<void>;
+  simulateI2c: () => Promise<void>;
+  injectFault: (faultType: string, faultConfig: Record<string, unknown>) => Promise<void>;
+  diagnose: () => Promise<void>;
+  reset: () => void;
+  setZoom: (v: number) => void;
+  setScrollX: (v: number) => void;
+  selectEvent: (id: string | null) => void;
+  setPlaybackPosition: (t: number | null) => void;
+  setIsPlaying: (v: boolean) => void;
+  setStepIndex: (i: number) => void;
+};
+
+const SimulationContext = createContext<StoreValue | null>(null);
 
 export function SimulationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
+  const setProtocol = useCallback((v: "uart" | "i2c") => dispatch({ type: "setProtocol", protocol: v }), []);
   const setPayload = useCallback((v: string) => dispatch({ type: "setPayload", payload: v }), []);
+  const setPayloadFormat = useCallback((v: "text" | "ascii" | "binary" | "hex") => dispatch({ type: "setPayloadFormat", payloadFormat: v }), []);
   const setBaudRate = useCallback((v: number) => dispatch({ type: "setBaudRate", baudRate: v }), []);
   const setDataBits = useCallback((v: 8 | 7 | 6 | 5) => dispatch({ type: "setDataBits", dataBits: v }), []);
   const setParity = useCallback((v: "none" | "even" | "odd" | "mark" | "space") => dispatch({ type: "setParity", parity: v }), []);
   const setStopBits = useCallback((v: 1 | 1.5 | 2) => dispatch({ type: "setStopBits", stopBits: v }), []);
+  const setI2cClockFrequency = useCallback((v: number) => dispatch({ type: "setI2cClockFrequency", clockFrequency: v }), []);
+  const setI2cAddress = useCallback((v: number) => dispatch({ type: "setI2cAddress", address: v }), []);
+  const setI2cDirection = useCallback((v: "read" | "write") => dispatch({ type: "setI2cDirection", direction: v }), []);
+  const setI2cDataBytes = useCallback((v: number[]) => dispatch({ type: "setI2cDataBytes", dataBytes: v }), []);
+  const setI2cNumBytesToRead = useCallback((v: number) => dispatch({ type: "setI2cNumBytesToRead", numBytesToRead: v }), []);
 
   const simulate = useCallback(async () => {
     dispatch({ type: "setLoading", loading: true });
@@ -139,7 +211,7 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       const body: UartSimulateRequest = {
         protocol: "uart",
         payload: state.payload,
-        payloadFormat: "text",
+        payloadFormat: state.payloadFormat,
         sender: defaultSide("TX"),
         receiver: defaultSide("RX"),
       };
@@ -157,12 +229,67 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "setAppliedFault", fault: null });
       dispatch({ type: "setDiagnostics", diagnostics: [] });
       dispatch({ type: "setStepIndex", i: 0 });
+
+      // Auto-run diagnostics after every simulation so the user immediately
+      // sees evidence-backed findings (baud mismatch, parity mismatch, etc.).
+      try {
+        const diag = await api.diagnoseUart({
+          simulationId: result.simulationId,
+          events: result.events,
+        });
+        dispatch({ type: "setDiagnostics", diagnostics: diag.diagnostics });
+      } catch {
+        // Diagnostics are a best-effort enhancement; don't block the UI.
+      }
     } catch (err) {
       dispatch({ type: "setError", error: err instanceof Error ? err.message : "Simulation failed" });
     } finally {
       dispatch({ type: "setLoading", loading: false });
     }
-  }, [state.payload, state.baudRate, state.dataBits, state.parity, state.stopBits]);
+  }, [state.payload, state.payloadFormat, state.baudRate, state.dataBits, state.parity, state.stopBits]);
+
+  const simulateI2c = useCallback(async () => {
+    dispatch({ type: "setLoading", loading: true });
+    dispatch({ type: "setError", error: null });
+    try {
+      const body: I2cSimulateRequest = {
+        protocol: "i2c",
+        config: {
+          clockFrequency: state.i2cClockFrequency,
+          address: state.i2cAddress,
+          direction: state.i2cDirection,
+          data_bytes: state.i2cDataBytes,
+          num_bytes_to_read: state.i2cNumBytesToRead,
+        },
+      };
+      const result = await api.simulateI2c(body);
+      dispatch({ type: "setSimulation", simulation: result });
+      dispatch({ type: "setAppliedFault", fault: null });
+      dispatch({ type: "setDiagnostics", diagnostics: [] });
+      dispatch({ type: "setStepIndex", i: 0 });
+
+      // Auto-run diagnostics after every simulation
+      try {
+        const diag = await api.diagnoseI2c({
+          simulationId: result.simulationId,
+          events: result.events,
+        });
+        dispatch({ type: "setDiagnostics", diagnostics: diag.diagnostics });
+      } catch {
+        // Diagnostics are a best-effort enhancement; don't block the UI.
+      }
+    } catch (err) {
+      dispatch({ type: "setError", error: err instanceof Error ? err.message : "Simulation failed" });
+    } finally {
+      dispatch({ type: "setLoading", loading: false });
+    }
+  }, [
+    state.i2cClockFrequency,
+    state.i2cAddress,
+    state.i2cDirection,
+    state.i2cDataBytes,
+    state.i2cNumBytesToRead,
+  ]);
 
   const injectFault = useCallback(
     async (faultType: string, faultConfig: Record<string, unknown>) => {
@@ -170,11 +297,20 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       if (!sim) return;
       dispatch({ type: "setLoading", loading: true });
       try {
-        const result = await api.injectFault({
-          simulationId: sim.simulationId,
-          faultType: faultType as any,
-          faultConfig,
-        });
+        let result;
+        if (sim.protocol === "i2c") {
+          result = await api.injectFaultI2c({
+            simulationId: sim.simulationId,
+            faultType: faultType as any,
+            faultConfig,
+          });
+        } else {
+          result = await api.injectFault({
+            simulationId: sim.simulationId,
+            faultType: faultType as any,
+            faultConfig,
+          });
+        }
         dispatch({ type: "setSimulation", simulation: result });
         dispatch({
           type: "setAppliedFault",
@@ -195,11 +331,19 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     const sim = state.simulation;
     if (!sim) return;
     try {
-      const result = await api.diagnoseUart({
-        simulationId: sim.simulationId,
-        events: sim.events,
-      });
-      dispatch({ type: "setDiagnostics", diagnostics: result.diagnostics });
+      if (sim.protocol === "i2c") {
+        const result = await api.diagnoseI2c({
+          simulationId: sim.simulationId,
+          events: sim.events,
+        });
+        dispatch({ type: "setDiagnostics", diagnostics: result.diagnostics });
+      } else {
+        const result = await api.diagnoseUart({
+          simulationId: sim.simulationId,
+          events: sim.events,
+        });
+        dispatch({ type: "setDiagnostics", diagnostics: result.diagnostics });
+      }
     } catch (err) {
       dispatch({ type: "setError", error: err instanceof Error ? err.message : "Diagnostics failed" });
     }
@@ -214,16 +358,24 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const setIsPlaying = useCallback((v: boolean) => dispatch({ type: "setIsPlaying", v: v }), []);
   const setStepIndex = useCallback((i: number) => dispatch({ type: "setStepIndex", i: i }), []);
 
-  const value = useMemo(
+  const value = useMemo<StoreValue>(
     () => ({
-      state,
+      ...state,
       dispatch,
+      setProtocol,
       setPayload,
+      setPayloadFormat,
       setBaudRate,
       setDataBits,
       setParity,
       setStopBits,
+      setI2cClockFrequency,
+      setI2cAddress,
+      setI2cDirection,
+      setI2cDataBytes,
+      setI2cNumBytesToRead,
       simulate,
+      simulateI2c,
       injectFault,
       diagnose,
       reset,
@@ -236,12 +388,21 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     }),
     [
       state,
+      dispatch,
+      setProtocol,
       setPayload,
+      setPayloadFormat,
       setBaudRate,
       setDataBits,
       setParity,
       setStopBits,
+      setI2cClockFrequency,
+      setI2cAddress,
+      setI2cDirection,
+      setI2cDataBytes,
+      setI2cNumBytesToRead,
       simulate,
+      simulateI2c,
       injectFault,
       diagnose,
       reset,
@@ -262,6 +423,5 @@ export function useSimulationStore() {
   if (!ctx) {
     throw new Error("useSimulationStore must be used within SimulationProvider");
   }
-  // Merge state and actions into a single flat object for convenient destructuring.
-  return { ...ctx.state, ...ctx };
+  return ctx;
 }

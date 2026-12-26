@@ -10,6 +10,9 @@ import type {
   UartFaultRequest,
   UartDiagnoseRequest,
   UartDiagnoseResponse,
+  I2cSimulateRequest,
+  I2cSimulateResponse,
+  I2cFaultRequest,
 } from "@/types/events";
 
 const API_BASE = "/api/v1";
@@ -52,6 +55,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  simulateI2c: (body: I2cSimulateRequest) =>
+    request<I2cSimulateResponse>(`${API_BASE}/i2c/simulate`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  injectFaultI2c: (body: I2cFaultRequest) =>
+    request<I2cSimulateResponse>(`${API_BASE}/i2c/fault`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  diagnoseI2c: (body: UartDiagnoseRequest) =>
+    request<{ simulationId: string; diagnostics: any[] }>(
+      `${API_BASE}/i2c/diagnose`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
 };
 
 export type {
@@ -61,6 +85,10 @@ export type {
   UartFaultRequest,
   UartDiagnoseRequest,
   UartDiagnoseResponse,
+  I2cSimulateRequest,
+  I2cSimulateResponse,
+  I2cConfig,
+  I2cFaultRequest,
   SimulationEvent,
   UartFrame,
   DiagnosticResult,

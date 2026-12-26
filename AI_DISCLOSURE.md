@@ -17,6 +17,8 @@ Frontend:
 - TypeScript (Microsoft)
 - Vite
 - Tailwind CSS
+- @testing-library/react (frontend unit testing)
+- @types/node (Node type definitions for Vite build)
 
 Backend:
 - Python
@@ -24,6 +26,8 @@ Backend:
 - Pydantic
 - Uvicorn
 - pytest
+- httpx (API test client)
+- python-dotenv (environment configuration)
 
 These are open-source dependencies used in accordance with their respective
 licenses. They are disclosed as required by the hackathon rules.

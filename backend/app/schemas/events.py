@@ -62,7 +62,10 @@ class SimulationEvent(BaseModel):
 # ---------------------------------------------------------------------------
 
 ParityType = Literal["none", "even", "odd", "mark", "space"]
-StopBitsType = Literal[1, 1.5, 2]
+# MVP supports 1 and 2 stop bits. 1.5 is rejected rather than approximated:
+# the bit-level engine has no fractional bit position, and modelling 1.5 as
+# two full stop bits would misreport frame duration by half a bit time.
+StopBitsType = Literal[1, 2]
 DataBitsType = Literal[5, 6, 7, 8]
 
 
@@ -230,6 +233,226 @@ class UartDiagnoseResponse(BaseModel):
     simulation_id: str = Field(..., description="Simulation that was diagnosed")
     diagnostics: list[DiagnosticResult] = Field(
         ..., description="List of diagnostic results"
+    )
+
+
+# ---------------------------------------------------------------------------
+# I²C configuration
+# ---------------------------------------------------------------------------
+
+I2cDirection = Literal["read", "write"]
+
+
+class I2cConfig(BaseModel):
+    """I²C transaction configuration."""
+
+    model_config = _base_config()
+
+    clock_frequency: int = Field(
+        100_000, gt=0, le=3_400_000, description="SCL clock frequency in Hz"
+    )
+    address: int = Field(
+        0, ge=0, le=127, description="7-bit slave address"
+    )
+    direction: I2cDirection = Field(
+        "write", description="Read or write direction"
+    )
+    data_bytes: list[int] = Field(
+        default_factory=list,
+        description="Bytes to transmit (write) or expected (read)",
+    )
+    num_bytes_to_read: int = Field(
+        0, ge=0, le=256, description="Number of bytes to read (read direction)"
+    )
+
+
+class I2cSimulateRequest(BaseModel):
+    """Request to simulate an I²C transaction."""
+
+    model_config = _base_config()
+
+    protocol: str = Field("i2c", description="Protocol name")
+    config: I2cConfig = Field(..., description="I²C transaction config")
+
+
+# ---------------------------------------------------------------------------
+# I²C simulation response
+# ---------------------------------------------------------------------------
+
+class I2cSimulateResponse(BaseModel):
+    """Response from the I²C simulate endpoint.
+
+    Nested structures (transactions, events) are plain dicts with camelCase
+    keys because Pydantic v2 does not propagate alias generators to nested
+    models.
+    """
+
+    model_config = _base_config()
+
+    simulation_id: str = Field(..., description="Unique simulation run identifier")
+    protocol: str = Field("i2c", description="Protocol name")
+    config: I2cSimulateRequest = Field(..., description="Echo of the request config")
+    events: list[dict] = Field(
+        ..., description="Structured simulation events (SDA/SCL transitions)"
+    )
+    transactions: list[dict] = Field(
+        ..., description="Decoded transactions"
+    )
+    decoded: dict = Field(..., description="Decoded transaction representations")
+    timing: dict = Field(..., description="Timing information")
+    applied_fault: Optional[dict] = Field(
+        None, description="Fault that was applied, if any"
+    )
+
+
+# ---------------------------------------------------------------------------
+# I²C fault injection
+# ---------------------------------------------------------------------------
+
+I2cFaultType = Literal[
+    "nackOnAddress",
+    "nackOnData",
+    "startMissing",
+    "stopMissing",
+    "addressNack",
+    "sdaStuckLow",
+    "sclStuckLow",
+    "glitchOnSda",
+]
+
+
+class I2cFaultRequest(BaseModel):
+    """Request to inject a fault into an I²C simulation."""
+
+    model_config = _base_config()
+
+    simulation_id: str = Field(..., description="Source simulation to mutate")
+    fault_type: I2cFaultType = Field(..., description="Type of fault to inject")
+    fault_config: dict = Field(
+        default_factory=dict, description="Fault-specific configuration"
+    )
+
+
+# ---------------------------------------------------------------------------
+# SPI configuration
+# ---------------------------------------------------------------------------
+
+SpiMode = Literal[0, 1, 2, 3]
+SpiBitOrder = Literal["msb", "lsb"]
+
+
+class SpiConfig(BaseModel):
+    """SPI transaction configuration."""
+
+    model_config = _base_config()
+
+    clock_frequency: int = Field(
+        1_000_000, gt=0, le=50_000_000, description="SCLK clock frequency in Hz"
+    )
+    cpol: bool = Field(
+        False, description="Clock polarity: 0=idle low, 1=idle high"
+    )
+    cpha: bool = Field(
+        False, description="Clock phase: 0=sample on leading edge, 1=sample on trailing"
+    )
+    bit_order: SpiBitOrder = Field(
+        "msb", description="Bit order: 'msb' or 'lsb'"
+    )
+    chip_select: bool = Field(
+        True, description="Chip select active (CS low = selected)"
+    )
+    data_bytes: list[int] = Field(
+        default_factory=list,
+        description="MOSI bytes to transmit",
+    )
+    num_bytes_to_read: int = Field(
+        0, ge=0, le=256, description="Number of MISO bytes to read"
+    )
+
+
+class SpiSimulateRequest(BaseModel):
+    """Request to simulate an SPI transaction."""
+
+    model_config = _base_config()
+
+    protocol: str = Field("spi", description="Protocol name")
+    config: SpiConfig = Field(..., description="SPI transaction config")
+
+
+# ---------------------------------------------------------------------------
+# SPI transaction
+# ---------------------------------------------------------------------------
+
+class SpiTransaction(BaseModel):
+    """A decoded SPI transaction with validation result."""
+
+    transaction_index: int = Field(..., description="Index of the transaction")
+    chip_select_active: bool = Field(..., description="CS was asserted")
+    clock_polarity: bool = Field(..., description="CPOL used")
+    clock_phase: bool = Field(..., description="CPHA used")
+    bit_order: SpiBitOrder = Field(..., description="Bit order used")
+    mosi_bytes: list[list[bool]] = Field(
+        ..., description="MOSI data bits, MSB first per byte"
+    )
+    miso_bytes: list[list[bool]] = Field(
+        ..., description="MISO data bits, MSB first per byte"
+    )
+    is_valid: bool = Field(..., description="Whether the transaction passed validation")
+    validation_errors: list[str] = Field(
+        default_factory=list, description="Validation failure messages"
+    )
+
+
+# ---------------------------------------------------------------------------
+# SPI simulation response
+# ---------------------------------------------------------------------------
+
+class SpiSimulateResponse(BaseModel):
+    """Response from the SPI simulate endpoint."""
+
+    model_config = _base_config()
+
+    simulation_id: str = Field(..., description="Unique simulation run identifier")
+    protocol: str = Field("spi", description="Protocol name")
+    config: SpiSimulateRequest = Field(..., description="Echo of the request config")
+    events: list[dict] = Field(
+        ..., description="Structured simulation events (MOSI/MISO/SCLK/CS transitions)"
+    )
+    transactions: list[dict] = Field(
+        ..., description="Decoded transactions"
+    )
+    decoded: dict = Field(..., description="Decoded transaction representations")
+    timing: dict = Field(..., description="Timing information")
+    applied_fault: Optional[dict] = Field(
+        None, description="Fault that was applied, if any"
+    )
+
+
+# ---------------------------------------------------------------------------
+# SPI fault injection
+# ---------------------------------------------------------------------------
+
+SpiFaultType = Literal[
+    "cpolMismatch",
+    "cphaMismatch",
+    "csGlitch",
+    "mosiStuckLow",
+    "misoStuckLow",
+    "sclkStuckLow",
+    "bitOrderMismatch",
+    "glitchOnMosi",
+]
+
+
+class SpiFaultRequest(BaseModel):
+    """Request to inject a fault into an SPI simulation."""
+
+    model_config = _base_config()
+
+    simulation_id: str = Field(..., description="Source simulation to mutate")
+    fault_type: SpiFaultType = Field(..., description="Type of fault to inject")
+    fault_config: dict = Field(
+        default_factory=dict, description="Fault-specific configuration"
     )
 
 

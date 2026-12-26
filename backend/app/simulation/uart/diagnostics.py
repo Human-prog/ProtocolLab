@@ -57,7 +57,6 @@ class UartDiagnostics:
         # Compare parity bit against computed parity from preceding data bits.
         # This is a simplified check: we flag parity bits that don't match an
         # even-parity computation over the immediately preceding data bits.
-        data_bit_index = 0
         for pb in parity_bits:
             # Gather the data bits belonging to this frame (simplified: last 8 data bits before this parity)
             preceding = [e for e in data_bits if e.timestamp < pb.timestamp][-8:]
@@ -83,7 +82,6 @@ class UartDiagnostics:
                             suggested_correction="Retransmit the frame; check signal integrity and noise margins.",
                         )
                     )
-            data_bit_index += 1
 
         # Rule: UART-MALFORMED (confirmed) — no start bit before data
         # Detect frames where data bits appear without a preceding start bit
