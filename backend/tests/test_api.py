@@ -213,6 +213,48 @@ def test_diagnose_detects_baud_mismatch_via_api():
     assert mismatch["rootCause"] is not None
 
 
+def test_diagnose_unknown_id_returns_404():
+    """Diagnosing a simulation that was never stored must return 404, not a clean bill of health."""
+    response = client.post(
+        "/api/v1/uart/diagnose",
+        json={"simulationId": "00000000-0000-0000-0000-000000000000", "events": []},
+    )
+    assert response.status_code == 404
+
+
+def test_diagnose_without_events_uses_stored_record():
+    """A valid simulation id with no events supplied must still diagnose from the server's stored record."""
+    sim_payload = {
+        "protocol": "uart",
+        "payload": "A",
+        "payloadFormat": "text",
+        "sender": {
+            "label": "TX",
+            "baudRate": 9600,
+            "dataBits": 8,
+            "parity": "none",
+            "stopBits": 1,
+        },
+        "receiver": {
+            "label": "RX",
+            "baudRate": 9600,
+            "dataBits": 8,
+            "parity": "none",
+            "stopBits": 1,
+        },
+    }
+    sim_resp = client.post("/api/v1/uart/simulate", json=sim_payload)
+    assert sim_resp.status_code == 200
+    sim_id = sim_resp.json()["simulationId"]
+
+    # No events key at all — server must use its own stored record
+    response = client.post("/api/v1/uart/diagnose", json={"simulationId": sim_id})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["simulationId"] == sim_id
+    assert "diagnostics" in data
+
+
 # ---------------------------------------------------------------------------
 # I²C API tests
 # ---------------------------------------------------------------------------

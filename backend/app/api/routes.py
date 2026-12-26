@@ -86,11 +86,18 @@ def inject_fault_uart(request: UartFaultRequest) -> UartSimulateResponse:
 
 @router.post("/uart/diagnose", response_model=UartDiagnoseResponse, tags=["uart"])
 def diagnose_uart(request: UartDiagnoseRequest) -> UartDiagnoseResponse:
-    """Run rule-based diagnostics on a UART simulation's events."""
+    """Run rule-based diagnostics on a UART simulation's events.
+
+    Diagnostics are computed from the server's own stored simulation record.
+    Client-supplied events are never trusted as evidence. Unknown simulation
+    ids return 404.
+    """
     stored = _simulations.get(request.simulation_id)
-    if stored is not None and stored.protocol == "uart":
-        return uart_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
-    return uart_diagnostics.diagnose(request)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Simulation not found")
+    if stored.protocol != "uart":
+        raise HTTPException(status_code=400, detail="Simulation is not a UART simulation")
+    return uart_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -123,13 +130,18 @@ def inject_fault_i2c(request: I2cFaultRequest) -> I2cSimulateResponse:
 
 @router.post("/i2c/diagnose", response_model=dict, tags=["i2c"])
 def diagnose_i2c(request: UartDiagnoseRequest) -> dict:
-    """Run rule-based diagnostics on an I²C simulation's events."""
+    """Run rule-based diagnostics on an I²C simulation's events.
+
+    Diagnostics are computed from the server's own stored simulation record.
+    Client-supplied events are never trusted as evidence. Unknown simulation
+    ids return 404.
+    """
     stored = _simulations.get(request.simulation_id)
-    if stored is not None and stored.protocol == "i2c":
-        return i2c_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
-    return i2c_diagnostics.diagnose_with_config(  # type: ignore[arg-type]
-        _empty_i2c_response(request.simulation_id, request.events)
-    )
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Simulation not found")
+    if stored.protocol != "i2c":
+        raise HTTPException(status_code=400, detail="Simulation is not an I²C simulation")
+    return i2c_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -162,76 +174,20 @@ def inject_fault_spi(request: SpiFaultRequest) -> SpiSimulateResponse:
 
 @router.post("/spi/diagnose", response_model=dict, tags=["spi"])
 def diagnose_spi(request: UartDiagnoseRequest) -> dict:
-    """Run rule-based diagnostics on an SPI simulation's events."""
+    """Run rule-based diagnostics on an SPI simulation's events.
+
+    Diagnostics are computed from the server's own stored simulation record.
+    Client-supplied events are never trusted as evidence. Unknown simulation
+    ids return 404.
+    """
     stored = _simulations.get(request.simulation_id)
-    if stored is not None and stored.protocol == "spi":
-        return spi_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
-    return spi_diagnostics.diagnose_with_config(  # type: ignore[arg-type]
-        _empty_spi_response(request.simulation_id, request.events)
-    )
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Simulation not found")
+    if stored.protocol != "spi":
+        raise HTTPException(status_code=400, detail="Simulation is not an SPI simulation")
+    return spi_diagnostics.diagnose_with_config(stored)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _empty_i2c_response(simulation_id: str, events):
-    """Construct a minimal response for event-level I²C diagnosis."""
-    return type(
-        "TmpResponse",
-        (),
-        {
-            "simulation_id": simulation_id,
-            "protocol": "i2c",
-            "config": type(
-                "TmpConfig",
-                (),
-                {
-                    "config": type(
-                        "TmpI2cConfig",
-                        (),
-                        {
-                            "clock_frequency": 100000,
-                            "address": 0,
-                            "direction": "write",
-                        },
-                    )()
-                },
-            )(),
-            "events": events,
-            "transactions": [],
-        },
-    )()
-
-
-def _empty_spi_response(simulation_id: str, events):
-    """Construct a minimal response for event-level SPI diagnosis."""
-    return type(
-        "TmpResponse",
-        (),
-        {
-            "simulation_id": simulation_id,
-            "protocol": "spi",
-            "config": type(
-                "TmpConfig",
-                (),
-                {
-                    "config": type(
-                        "TmpSpiConfig",
-                        (),
-                        {
-                            "clock_frequency": 1000000,
-                            "cpol": False,
-                            "cpha": False,
-                            "bit_order": "msb",
-                            "chip_select": True,
-                            "data_bytes": [0x00],
-                            "num_bytes_to_read": 1,
-                        },
-                    )()
-                },
-            )(),
-            "events": events,
-            "transactions": [],
-        },
-    )()

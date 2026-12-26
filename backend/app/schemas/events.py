@@ -215,13 +215,19 @@ class DiagnosticResult(BaseModel):
 
 
 class UartDiagnoseRequest(BaseModel):
-    """Request to run diagnostics on a simulation."""
+    """Request to run diagnostics on a simulation.
+
+    The server recomputes diagnostics from its own stored simulation record;
+    client-supplied events are accepted for backward compatibility but are
+    never trusted as evidence.
+    """
 
     model_config = _base_config()
 
     simulation_id: str = Field(..., description="Simulation to diagnose")
-    events: list[SimulationEvent] = Field(
-        ..., description="Simulation events to analyze"
+    events: Optional[list[SimulationEvent]] = Field(
+        None,
+        description="Simulation events to analyze (optional; server uses its own stored record)",
     )
 
 

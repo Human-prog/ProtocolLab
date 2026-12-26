@@ -68,6 +68,11 @@ Request body:
 }
 ```
 
+`events` is optional and accepted only for backward compatibility. The server
+recomputes diagnostics from its own stored record and never trusts client
+events as evidence. Unknown `simulationId` -> `404`; a stored simulation of a
+different protocol -> `400`. A mismatched echo must not change the result.
+
 Response:
 ```json
 {
@@ -75,6 +80,8 @@ Response:
   "diagnostics": [ { ... DiagnosticResult ... } ]
 }
 ```
+
+The same rules apply to `/api/v1/i2c/diagnose` and `/api/v1/spi/diagnose`.
 
 ## SPI — Simulate
 
