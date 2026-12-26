@@ -116,7 +116,7 @@ describe("simulation store", () => {
 
     expect(mockedDiagnoseUart).toHaveBeenCalledWith({
       simulationId: "sim-1",
-      events: fakeResponse.events,
+      // events is no longer sent: the server diagnoses from its own record.
     });
     expect(result.current.diagnostics).toHaveLength(1);
     expect(result.current.diagnostics[0].diagnosticId).toBe("UART-STOP-LOW");

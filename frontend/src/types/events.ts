@@ -118,7 +118,7 @@ export interface DiagnosticResult {
 
 export interface UartDiagnoseRequest {
   simulationId: string;
-  events: SimulationEvent[];
+  events?: SimulationEvent[]; // accepted for compatibility, never used as evidence
 }
 
 export interface UartDiagnoseResponse {

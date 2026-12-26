@@ -264,7 +264,6 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       try {
         const diag = await api.diagnoseUart({
           simulationId: result.simulationId,
-          events: result.events,
         });
         dispatch({ type: "setDiagnostics", diagnostics: diag.diagnostics });
       } catch {
@@ -301,7 +300,6 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       try {
         const diag = await api.diagnoseI2c({
           simulationId: result.simulationId,
-          events: result.events,
         });
         dispatch({ type: "setDiagnostics", diagnostics: diag.diagnostics });
       } catch {
@@ -363,13 +361,11 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
       if (sim.protocol === "i2c") {
         const result = await api.diagnoseI2c({
           simulationId: sim.simulationId,
-          events: sim.events,
         });
         dispatch({ type: "setDiagnostics", diagnostics: result.diagnostics });
       } else {
         const result = await api.diagnoseUart({
           simulationId: sim.simulationId,
-          events: sim.events,
         });
         dispatch({ type: "setDiagnostics", diagnostics: result.diagnostics });
       }
