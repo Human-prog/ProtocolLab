@@ -14,7 +14,9 @@ Checks the verified fixture and the decision-10 guardrails against a live API:
 Usage:
     python smoke_uart.py [--base-url http://127.0.0.1:8000/api/v1]
 
-Exit code 0 only if every assertion passes.
+Exit code 0 only if every assertion passes; exit 2 if the target is a
+pre-fix build (it answers 200 [] for an unknown id), so a stale listener
+cannot be certified as a passing deploy.
 """
 
 import argparse
@@ -101,6 +103,17 @@ def main() -> int:
     base = args.base_url.rstrip("/")
 
     failures = []
+
+    # 0. Refuse to certify a pre-fix build: it answers 200 [] for unknown ids.
+    probe = diagnose(base, str(uuid.uuid4()), [])
+    if probe[0] == 200 and probe[1].get("diagnostics") == []:
+        print("FAIL  instance: pre-fix build (unknown id returned 200 [] instead of 404)")
+        print("       Restart from 6476525 or point at a fixed instance (8001/8002).")
+        return 2
+    if probe[0] != 404:
+        print(f"FAIL  instance: unknown id returned {probe[0]} instead of 404")
+        print(f"       body: {str(probe[1])[:160]}")
+        failures.append("instance: unknown id rejected")
 
     def check(name, condition, detail=""):
         if condition:
