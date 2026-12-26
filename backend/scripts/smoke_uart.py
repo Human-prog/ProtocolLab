@@ -11,6 +11,10 @@ Checks the verified fixture and the decision-10 guardrails against a live API:
      identical diagnostics, proving the echo is ignored, not trusted.
   5. Unknown simulation id -> 404 (never a clean bill of health).
 
+The mismatched echo in step 4 is constructed from the valid-pair response.
+After 3776bc1 the client no longer sends `events`, so this case is
+smoke-only and must not be assumed covered by end-to-end testing.
+
 Usage:
     python smoke_uart.py [--base-url http://127.0.0.1:8000/api/v1]
 
@@ -162,7 +166,10 @@ def main() -> int:
           len(matches) == 1 and matches[0].get("severity") == EXPECTED_SEVERITY,
           json.dumps(matches)[:300])
 
-    # 4. Mismatched echo: valid 9600/9600 events attached to the faulted id.
+    # 4. Mismatched echo: the valid-pair events from step 1, replayed against the
+    # faulted id. Constructed here from the API response, not from UI state —
+    # after 3776bc1 the app no longer sends `events`, so this is smoke-only
+    # and a future reader must not assume e2e covers it.
     # If the server trusted client evidence, this would differ from step 3.
     echoed = diagnose(base, faulted_id, valid.get("events"))
     check("mismatched echo ignored: identical diagnostics",
