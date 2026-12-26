@@ -324,8 +324,8 @@ class TestEngine:
 
     def test_stop_bits_configs(self):
         engine = UartEngine()
-        # stop_bits=1.5 is parsed by the schema but excluded from acceptance
-        # criteria (per CHANGELOG). Pydantic Literal[1, 1.5, 2] rejects float 1.5.
+        # 1.5 stop bits are outside the MVP contract and rejected at the API
+        # boundary (CHANGELOG); the schema is Literal[1, 2].
         for stop_bits in [1, 2]:
             response = engine.simulate(make_request("A", stop_bits=stop_bits), simulation_id="s")
             stop_events = [e for e in response.events if e.event_type == "stopBit"]
