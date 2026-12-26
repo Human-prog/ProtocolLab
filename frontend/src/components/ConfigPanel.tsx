@@ -1,0 +1,83 @@
+import { useSimulationStore } from "@/store/simulationStore";
+
+export function ConfigPanel() {
+  const {
+    payload,
+    baudRate,
+    dataBits,
+    parity,
+    stopBits,
+    loading,
+    error,
+    simulate,
+    setPayload,
+    setBaudRate,
+    setDataBits,
+    setParity,
+    setStopBits,
+  } = useSimulationStore();
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); simulate(); }} className="panel grid gap-3">
+      <h2 className="text-sm font-semibold text-neutral-200 mb-1">UART Configuration</h2>
+      <div className="grid gap-3">
+        <div>
+          <label className="label">Baud rate</label>
+          <input
+            type="number"
+            className="input"
+            value={baudRate}
+            onChange={(e) => setBaudRate(Number(e.target.value))}
+          />
+        </div>
+        <div>
+          <label className="label">Data bits</label>
+          <select
+            className="select"
+            value={dataBits}
+            onChange={(e) => setDataBits(Number(e.target.value) as 8 | 7 | 6 | 5)}
+          >
+            <option value={8}>8</option>
+            <option value={7}>7</option>
+            <option value={6}>6</option>
+            <option value={5}>5</option>
+          </select>
+        </div>
+        <div>
+          <label className="label">Parity</label>
+          <select className="select" value={parity} onChange={(e) => setParity(e.target.value as any)}>
+            <option value="none">None</option>
+            <option value="even">Even</option>
+            <option value="odd">Odd</option>
+            <option value="mark">Mark</option>
+            <option value="space">Space</option>
+          </select>
+        </div>
+        <div>
+          <label className="label">Stop bits</label>
+          <select className="select" value={stopBits} onChange={(e) => setStopBits(Number(e.target.value) as any)}>
+            <option value={1}>1</option>
+            <option value={1.5}>1.5</option>
+            <option value={2}>2</option>
+          </select>
+        </div>
+        <div>
+          <label className="label">Payload (text)</label>
+          <textarea
+            className="input h-24 font-mono text-sm"
+            value={payload}
+            onChange={(e) => setPayload(e.target.value)}
+          />
+        </div>
+      </div>
+      <button type="submit" className="btn-primary w-full" disabled={loading}>
+        {loading ? "Simulating…" : "Simulate"}
+      </button>
+      {error && (
+        <div className="panel border-red-500/30 bg-red-500/10 p-3 rounded-lg text-sm text-red-400">
+          {error}
+        </div>
+      )}
+    </form>
+  );
+}

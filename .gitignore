@@ -1,0 +1,21 @@
+# ProtocolLab
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Backend
+backend/.venv/
+backend/__pycache__/
+backend/*.pyc
+backend/.env
+backend/.pytest_cache/
+backend/.coverage/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
