@@ -300,6 +300,17 @@ Response:
 `404` — simulation not found.
 `500` — internal error (no stack traces exposed).
 
+## Environment and Base URL
+
+- The frontend calls relative paths (`/api/v1/...`; see `src/api/client.ts`), so the browser stays same-origin.
+- **Development:** the Vite dev server (5173) proxies `/api/v1` to the backend (127.0.0.1:8000) via `vite.config.ts`; the browser never talks to localhost directly.
+- **Production:** prefer same-origin deployment (frontend behind a reverse proxy/rewrite to the Python host). If a cross-origin split is unavoidable, set the build-time variable `VITE_API_BASE_URL=https://<backend-public-host>` at build time (no runtime config); the value must be the public HTTPS origin and must never be `localhost` or a LAN address.
+- `localhost` / `127.0.0.1` are development-only and must not appear in production builds.
+
 ## CORS
 
-Configured to allow frontend origin in development; restrictive in production.
+- Backend reads `CORS_ORIGINS` as a comma-separated list of exact origins (default `http://localhost:5173` for local development).
+- Production must list the explicit deployed frontend origin(s) (Cloudflare Pages URL and/or custom domain). No wildcard.
+- The API is stateless and cookie-less, so `allow_credentials` stays false; preflight is handled by the framework.
+
+## Error Responses
