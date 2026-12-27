@@ -9,16 +9,59 @@
 
 ## Backend
 
-- Platform: Python-compatible host (FastAPI / Uvicorn).
+- Platform: separate Python-compatible host (FastAPI / Uvicorn) — **not** Cloudflare Pages, which is static-only and cannot run Python.
 - Runtime: Python 3.11+.
 - Start: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-- Environment variables: `API_HOST`, `API_PORT`, `CORS_ORIGINS`.
+- Environment variables: `API_HOST`, `API_PORT`, `CORS_ORIGINS` (explicit allowlist; no wildcard in production, no hardcoded localhost in production builds).
+
+## Backend host decision (D-012)
+
+Prices and trial terms are date-stamped — they change and must not harden into stale lore. Verified against vendor docs as of 2026-12-26.
+
+### Recommended: Railway (free tier, hackathon demo window)
+
+- One-time ~$5 trial credit (~30 days), then $0/mo + $1 usage credit; credit card required after the trial for paid use.
+- Persistent volumes on all tiers (SQLite survives restarts).
+- No idle spin-down while credited.
+- Linux x86_64, compatible with Python 3.12 + FastAPI + Uvicorn.
+
+**Timing risk:** a ~30-day trial started around 2026-12-25 runs to ~2027-01-24, covering the 2027-01-17 submission — but only if it starts now. If it starts after mid-January the credit lapses before submission and you're on the $5/mo path or Render.
+
+### Fallback: Render Free ($0, with caveats)
+
+- 750 free instance hours/month; spins down after 15 min idle (~1 min cold start).
+- **No persistent disk** on free tier — SQLite vanishes on redeploy/restart.
+- Acceptable for demo if documented: "data resets on idle; run locally for persistence."
+
+### Not recommended: Fly.io
+
+- No permanent free tier for new accounts — 2 hr / 7-day trial only, then pay-per-second (~$2/mo) + credit card required.
+
+### Deployment split
+
+Frontend on Cloudflare Pages; backend on Railway/Render. Frontend calls backend via `VITE_API_BASE_URL`; backend allowlists origins via `CORS_ORIGINS`. Engine is stateless per-request; SQLite persistence is optional (experiment storage only).
 
 ## Local Development
 
 1. Backend: `cd backend && .venv\Scripts\activate && uvicorn app.main:app --reload`
 2. Frontend: `cd frontend && npm run dev`
 3. Frontend proxies `/api` to `http://localhost:8000`.
+
+## Deployment record (T-402)
+
+Directive §11: a local build is not a deployment. An entry here counts only when it records all of the following:
+
+- Frontend commit hash and backend commit hash
+- Contract version/date each build was made against (e.g. `StopBitsType` tightened to `Literal[1, 2]` on 2026-12-26)
+- Build commands for each host
+- Separate deploy hash per host (Pages deploy and Railway deploy are separate builds)
+- Timestamp of deploy
+- `/health` response (200) from each host's production URL
+- Pages-origin CORS preflight: Origin header tested, `Access-Control-Allow-Origin` value returned (literal vs reflected vs wildcard), positive case (allowed origin) and negative case (disallowed origin rejected), and which origin was tested — preview URLs are unpredictable and are **not** the demo target
+- One end-to-end smoke from the built frontend against the production URL: known payload plus known fault, asserting a named diagnostic ID (e.g. `UART-BAUD-MISMATCH`, severity `confirmed`), plus a negative control (valid pair → `diagnostics: []`)
+- Rerunnable smoke script: `backend/scripts/smoke_uart.py`, run against the production URL, output fields written straight into this record
+
+Anything not captured stays **UNVERIFIED**.
 
 ## Compatibility
 

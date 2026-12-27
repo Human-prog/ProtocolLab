@@ -4,6 +4,11 @@
 
 ### Fixed
 - **Critical**: `/api/v1/uart/diagnose` now calls `diagnose_with_config()` so baud mismatch, parity mismatch, and invalid-config diagnostics fire via the API (previously only event-level rules ran). Added `test_diagnose_detects_baud_mismatch_via_api()` regression test.
+- **Critical (superseded)**: Frontend diagnose API calls (`diagnoseUart`, `diagnoseI2c`) originally omitted the required `events` field, so Pydantic rejected every diagnose request with HTTP 400. They now omit it deliberately: the server diagnoses from its own stored record and ignores client `events` (contract 71-74). Regression: `test_diagnose_ignores_mismatched_client_events`.
+- **Critical**: `diagnoseI2c` in API client was typed as `UartDiagnoseRequest` instead of `I2cDiagnoseRequest`. Added missing `I2cDiagnoseRequest`/`I2cDiagnoseResponse` types to `types/events.ts` and wired them through `client.ts`.
+- **Superseded**: Frontend `StopBitsType` was widened to `1 | 1.5 | 2` to match the backend Pydantic model; reverted to `1 | 2` — the backend rejects 1.5 with 400 and the UI does not support it.
+- `simulation.test.tsx` temporarily asserted `events` in diagnose call arguments; it now pins `{ simulationId }` only, so a re-added echo fails CI.
+- **Decision 10**: unknown simulation id returns 404, wrong protocol 400; the diagnose path derives from the server's stored record and never trusts client-supplied `events` (`6476525`).
 
 ### Added
 - Frontend: `payloadFormat` selector (text/ASCII/binary/hex) in ConfigPanel, wired through store to API request
@@ -13,7 +18,7 @@
 - `TASKS.md`: T-002 marked DONE (TS interfaces complete)
 
 ### Tests
-- Backend: 147/147 tests pass (`pytest -q`)
+- Backend: 150/150 tests pass (`pytest -q`)
 - Frontend: 12/12 tests pass (`vitest run`)
 - `tsc --noEmit` clean; `vite build` succeeds
 
@@ -104,7 +109,7 @@
 - `tsc --noEmit` clean; `vite build` produces `frontend/dist/`
 
 ### Known Limitations
-- UART stop bits: MVP acceptance = 1 and 2 stop bits; 1.5 parsed but excluded from acceptance criteria
+- UART stop bits: MVP acceptance = 1 and 2 stop bits; 1.5 is rejected at the API boundary and is not supported
 - Diagnostics run server-side as single source of truth
 - Engine stateless per request; SQLite only if persistence proves necessary
 - Backend host (Python-compatible) not yet deployed; no production deploy without authorization

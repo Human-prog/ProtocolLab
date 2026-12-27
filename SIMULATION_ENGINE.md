@@ -26,7 +26,7 @@ Each bit occupies one bit duration = 1 / baudRate seconds.
 | baudRate | number | > 0 | 9600 |
 | dataBits | integer | 5, 6, 7, 8 | 8 |
 | parity | string | "none", "even", "odd", "mark", "space" | "none" |
-| stopBits | number | 1, 1.5, 2 | 1 |
+| stopBits | number | 1, 2 (1.5 rejected at the API boundary) | 1 |
 
 ## Payload Conversion
 

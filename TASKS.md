@@ -24,9 +24,9 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 | T-007 | Implement UART fault injection (explicit, reproducible, record fault, reset to original) | P0 | REVIEW | FORGE/Hermes | injector.py 167 lines present |
 | T-008 | Write UART backend tests (valid frames, baud configs, data bits, parity, stop bits, binary/hex/ascii, mismatches, faults, diagnostics, determinism, edge cases, invalid input) | P0 | REVIEW | FORGE/Hermes | test_uart.py 452 lines; suite run: 46 passed total |
 | T-009 | Write API schema tests for UART endpoints | P0 | REVIEW | FORGE/Hermes | test_api.py 174 lines |
-| T-010 | Execute UART test suite; all tests pass | P0 | TESTING | ATLAS (verified) | Live rerun 2026-12-25: `pytest -q` → **90 passed**, 1 warning (forge reported 83 at its last run; difference is stop-bit + I²C tests added after) |
+| T-010 | Execute UART test suite; all tests pass | P0 | TESTING | ATLAS (verified) | Live rerun 2026-12-25: `pytest -q` → **149 passed**, 1 warning, 2.09 s (includes the 2 new diagnose-fallback tests; per-file 48/22/39/33/5 before those). Earlier 90 was a stale full-suite count taken before the I²C/SPI test files landed. |
 
-**Evidence note:** the first full backend run (46 passed) covered T-008 + T-009 only. The current tree runs 90 passed, which includes T-009 plus the new stop-bit and I²C test files. T-010 is verified by Atlas running the suite directly, not by an agent claim.
+**Evidence note:** per-file counts are the authoritative record (48/22/39/33/5 = 147 before the 2 new diagnose tests; 149 total). The 90 figure was a stale full-suite count taken before the I²C/SPI test files landed. T-010 must be re-verified at the moment of any claim, not carried forward.
 
 ---
 
@@ -66,6 +66,13 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 
 ---
 
+## Deployment & Demo Prep
+
+| ID | Task | Pri | State | Owner | Note |
+|---|---|---|---|---|---|
+| T-401 | Write the D-012 host decision + deployment record into DEPLOYMENT.md (Railway recommended, Render fallback with caveats, date-stamped trial terms) | — | IN_PROGRESS | RESEARCH | draft ready; approved by Atlas 2026-12-25 with @hermes's amendments |
+| T-402 | Deployment record + demo-prep checklist: prod URL, commit hash, build command, timestamp, prod `/health`, Pages-origin CORS preflight, incognito smoke, pre-warm-or-accept-cold-start, preview URLs are not the demo target | — | BACKLOG | ATLAS | blocked on T-401 and on user authorization to deploy. Smoke scope fixed: unknown id → 404 and the echo non-trust case (a *mismatched* echo must not change the result) against prod; cold-store restart stays in pytest with a fresh store fixture, so the record must not imply a cold-start test it didn't run. Local smoke must run on 8001/8002 (fresh build, 11/11) — **8000 serves a stale build** (pre-6476525): unknown id → 200 `[]`, mismatched echo changes the result. Smoke preflight (a70b247) exits 2 with "pre-fix build — restart from 6476525 or use 8001/8002" instead of certifying it. The mismatched echo is **smoke-only**: the frontend no longer sends `events` at all (3776bc1; both diagnose call sites pass only `simulationId`), so the script must construct the fabricated echo itself — it cannot come from UI state. **Working tree was NOT 3776bc1 at 2026-12-25 17:20:** it re-added `events` at all four diagnose call sites, changed test:119 to expect the echo, and widened `StopBitsType`/store stopBits to `1 | 1.5 | 2` (ConfigPanel still offers 1/2 with casts). Its 12/12 is not evidence for 3776bc1. The I2c diagnose path is UNVERIFIED in the record unless the deployed build is redeployed after the split commit. **Commit traceability (2026-12-25 ~17:35):** decision-10 fix = `6476525` (routes.py 404/400, events optional, API_CONTRACT); regression test = `94952a5`; frontend split = `617fe9b`. The working tree was dirty AGAIN at 17:35 (events re-added at 4 call sites, test:119 expecting echo, STOP_BITS_OPTIONS back to [1,1.5,2]) — tree must be restored to 617fe9b before any build/test claim or record line. |
+
 ## Documentation (all 15 required docs exist on disk as of 2026-12-25 23:11)
 
 | ID | Document | Pri | State | Owner | Note |
@@ -81,7 +88,7 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 | D-009 | DIAGNOSTICS_DESIGN.md | — | DONE | ATLAS | exists |
 | D-010 | TEST_STRATEGY.md | — | DONE | ATLAS | exists |
 | D-011 | SECURITY_REVIEW.md | — | IN_PROGRESS | SECURITY-CHECK | baseline not yet established by a reviewer |
-| D-012 | DEPLOYMENT.md | — | IN_PROGRESS | RESEARCH/Hermes | backend host not confirmed; can't close until Cloudflare Pages + Python host split is verified |
+| D-012 | DEPLOYMENT.md | — | IN_PROGRESS | RESEARCH/Hermes | skeleton verified (Pages + Python host, CORS_ORIGINS, no-Docker). D-012 host decision draft approved by Atlas 2026-12-25 with @hermes's amendments (date-stamped prices, deployment-record section) and @audit-and-triage's acceptance rule (entry counts only with commit hash, build command, timestamp, prod `/health`, Pages-origin CORS preflight). Entry not yet written; no deploy without user authorization. |
 | D-013 | AI_DISCLOSURE.md | — | DONE | ATLAS | exists |
 | D-014 | SUBMISSION_CHECKLIST.md | — | DONE | ATLAS | exists |
 | D-015 | CHANGELOG.md | — | DONE | ATLAS | exists |
@@ -107,7 +114,10 @@ Priority: P0 = UART (must complete before I²C), P1 = I²C, P2 = SPI (optional).
 4. **Engine stateless per request:** SQLite only if persistence proves necessary; no hosted DB assumed for MVP.
 5. **Stop-bit contract:** `StopBitsType = Literal[1, 2]`. 1.5 is rejected at the route with **400** (not 422 — the route validates explicitly, so the expectation was corrected). Regression in `backend/tests/test_stop_bits.py`; the old `test_uart.py:158` expectation encoding 1.5→2 was replaced.
 6. **Parity scope:** `ParityType` accepts `none`/`even`/`odd`/`mark`/`space`. `mark`/`space` are spec-valid UART modes but are not exposed in the UI; server-only, documented, not treated as a defect. UI parity = none/even/odd.
-7. **Test counts:** forge reported 83 passed at its last run; live reruns show 90 (stop-bit and I²C test files landed after). Figures must come from a rerun at the time of the claim, not from a report.
+7. **Test counts:** the authoritative full-suite figure is **149 passed** backend (147 before the 2 new diagnose tests; per-file 48/22/39/33/5 before those). Frontend 12 passed. 83 and 90 were stale intermediate counts from before the I²C/SPI test files landed. Figures must come from a rerun at the time of the claim.
+8. **Docs must not advertise unsupported features:** PRODUCT_SPEC.md, SIMULATION_ENGINE.md and CHANGELOG.md all listed stop bits "1, 1.5, 2" after the contract changed to 1/2. All three corrected on 2026-12-25. Any future contract change requires a doc sweep in the same commit, not a follow-up.
+9. **D-012 deployment host (research complete):** Railway free tier recommended for the demo window (persistent volumes, no spin-down while credited); Render Free documented as fallback with its caveats (15-min idle spin-down ~1 min cold start, no persistent disk so SQLite state vanishes on redeploy). Fly.io has no permanent free tier for new accounts. **No deploy without explicit user authorization.** Open gap raised by @hermes: API base URL and CORS allowlist per environment, no hardcoded localhost — this belongs in T-002/API_CONTRACT, not only a DEPLOYMENT note.
+10. **Server-trusted evidence:** `/diagnose` must never accept client-supplied events as evidence. Verified live 2026-12-25: `POST /api/v1/uart/diagnose` with an invented `simulationId` and empty `events` returned **200 `{"diagnostics": []}`** — no 404 path, so a nonexistent simulation got a clean bill of health (`backend/app/api/routes.py:88-93`: stored lookup, else `diagnose(request)`). **LANDED and re-verified:** unknown id → 404, `events` ignored (a deliberately mismatched echo returns the same diagnosis as no echo), new tests in `test_api.py`; backend suite 149 passed. Caveat: the fix is uncommitted in the working tree — `routes.py`, `events.py`, `test_api.py` modified but not committed, so HEAD does not yet contain it. @forge must commit.
 
 ## Open Items (require decision, not assumed)
 

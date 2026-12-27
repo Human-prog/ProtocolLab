@@ -23,7 +23,7 @@ evidence-backed results.
 - Baud rate (configurable)
 - Data bits (5–8)
 - Parity (none, even, odd, mark, space)
-- Stop bits (1, 1.5, 2)
+- Stop bits (1 or 2; 1.5 is rejected at the API boundary and is not supported)
 - Payload input (text / ASCII / binary / hex)
 
 ### Simulation
