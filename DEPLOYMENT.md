@@ -25,7 +25,7 @@ Prices and trial terms are date-stamped — they change and must not harden into
 - No idle spin-down while credited.
 - Linux x86_64, compatible with Python 3.12 + FastAPI + Uvicorn.
 
-**Timing risk:** a ~30-day trial started around 2026-12-25 runs to ~2027-01-24, covering the 2027-01-17 submission — but only if it starts now. If it starts after mid-January the credit lapses before submission and you're on the $5/mo path or Render.
+**Timing risk:** the ~30-day trial has not been started yet; once it starts — same session as the deploy, per T-402 — it runs ~30 days from the actual start date. If it starts after mid-January the credit lapses before the 2027-01-17 submission and you're on the $5/mo path or Render.
 
 ### Fallback: Render Free ($0, with caveats)
 
