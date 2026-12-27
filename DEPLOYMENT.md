@@ -63,6 +63,13 @@ Directive §11: a local build is not a deployment. An entry here counts only whe
 
 Anything not captured stays **UNVERIFIED**.
 
+## Demo-prep checklist
+
+- Final smoke runs in an incognito window against the production URL (never localhost), including the Pages-origin CORS preflight; the result is written into the deployment record above.
+- Pre-warm the backend before the demo, or accept the cold start; the Render free tier spins down after 15 min idle.
+- Pages preview URLs are not the demo target — allowlist the production origin so a preview can't pass in testing and fail in front of judges.
+- Record the Railway account/trial start date so Jan 17 coverage is checkable rather than assumed.
+
 ## Compatibility
 
 - Verified: Windows (PowerShell), Node 26, Python 3.12.
