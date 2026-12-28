@@ -54,7 +54,7 @@ Request body:
 }
 ```
 
-Response: same shape as simulate, with `appliedFault` recorded.
+Response: same shape as simulate, with `appliedFault` recorded. For `baudMismatch`, the default receiver baud stays inside the supported 1–4,000,000 baud receiver tolerance: sender baud ≤ 2,000,000 doubles; sender baud > 2,000,000 halves because doubling would exceed the ceiling. `appliedFault` records `effectiveBaudRate` and `baudPolicy` (`default-double`, `default-halve`, or `explicit`), and `config.receiver.baudRate` echoes the effective rate.
 
 ## UART — Diagnostics
 
@@ -293,7 +293,7 @@ Response:
 
 | Fault Type | Description |
 |------------|-------------|
-| baudMismatch | Change receiver baud rate (2× sender) |
+| baudMismatch | Change receiver baud rate (default 2× sender at or below 2,000,000 baud; halved above it to stay within the 4,000,000 receiver ceiling; explicit `receiverBaudRate` overrides) |
 | parityMismatch | Change receiver parity |
 | parityError | Invert parity bit(s) |
 | stopBitLow | Drive stop bit(s) low |

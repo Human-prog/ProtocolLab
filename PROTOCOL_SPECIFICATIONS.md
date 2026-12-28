@@ -48,7 +48,7 @@ When a `baudMismatch` fault is injected without an explicit `receiverBaudRate`, 
 
 Boundary behavior: exactly 2,000,000 doubles to 4,000,000; 2,000,001 halves to 1,000,000.
 
-The injected fault's description carries the effective baud — `Receiver baud rate changed to {new_baud} (sender: {sender_baud})` — so a rerun can reproduce why a rate above 2M (e.g. 2,500,000 → 1,250,000) behaved differently from one at or below 2M.
+The response records the effective baud in `appliedFault.effectiveBaudRate` (also echoed in `config.receiver.baudRate`), with `appliedFault.baudPolicy` set to `default-double`, `default-halve`, or `explicit`; `appliedFault.description` spells it out — `Receiver baud rate changed to {new_baud} (sender: {sender_baud}; policy: {baud_policy})` — so a rerun can reproduce why a rate above 2M (e.g. 2,500,000 → 1,250,000) behaved differently from one at or below 2M.
 
 ### Diagnostic Rules
 
