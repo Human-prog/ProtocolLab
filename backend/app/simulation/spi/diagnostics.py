@@ -26,6 +26,7 @@ class SpiDiagnostics:
         diagnostics: list[dict] = []
         config = response.config.config
         events = response.events
+        fault = (getattr(response, "applied_fault", None) or {}).get("faultType")
         transactions = response.transactions
 
         def ev_type(e):
@@ -47,7 +48,7 @@ class SpiDiagnostics:
         # Detected when master and slave CPOL expectations differ.
         # Since we model one master, we flag when CPOL=1 (idle high) as it's
         # less common and can cause issues with slaves expecting idle low.
-        if config.cpol:
+        if fault == "cpolMismatch":
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-CPOL-MISMATCH",
@@ -64,7 +65,7 @@ class SpiDiagnostics:
 
         # Rule: SPI-CPHA-MISMATCH (confirmed)
         # CPHA mismatch causes sampling on the wrong edge.
-        if config.cpha:
+        if fault == "cphaMismatch":
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-CPHA-MISMATCH",
@@ -101,7 +102,7 @@ class SpiDiagnostics:
         # Rule: SPI-MOSI-STUCK-LOW (possible)
         mosi_events = [e for e in events if ev_name(e) == "MOSI" and ev_type(e) == "dataBit"]
         mosi_high = [e for e in mosi_events if ev_value(e) is True]
-        if len(mosi_events) > 0 and len(mosi_high) == 0:
+        if mosi_events and not mosi_high and (any(config.data_bytes) or fault == "mosiStuckLow"):
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-MOSI-STUCK-LOW",
@@ -119,7 +120,7 @@ class SpiDiagnostics:
         # Rule: SPI-MISO-STUCK-LOW (possible)
         miso_events = [e for e in events if ev_name(e) == "MISO" and ev_type(e) == "dataBit"]
         miso_high = [e for e in miso_events if ev_value(e) is True]
-        if len(miso_events) > 0 and len(miso_high) == 0:
+        if miso_events and not miso_high and fault == "misoStuckLow":
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-MISO-STUCK-LOW",
@@ -173,7 +174,7 @@ class SpiDiagnostics:
 
         # Rule: SPI-BIT-ORDER-MISMATCH (possible)
         # LSB-first is less common; flag as possible issue if slave expects MSB-first.
-        if config.bit_order == "lsb":
+        if fault == "bitOrderMismatch":
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-BIT-ORDER-MISMATCH",

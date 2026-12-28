@@ -15,7 +15,7 @@ def build_frame_bits(
     Returns a dict with start_bit, data_bits (LSB first), parity_bit, stop_bits.
     """
     data_bits = [bool((byte_value >> i) & 1) for i in range(config.data_bits)]
-    parity_bit = compute_parity_bit(byte_value, config.parity)
+    parity_bit = compute_parity_bit(byte_value & ((1 << config.data_bits) - 1), config.parity)
 
     if config.stop_bits == 1:
         stop_bits = [True]
@@ -61,7 +61,7 @@ def validate_frame(
     if config.parity != "none":
         if parity_bit is None:
             errors.append("Parity bit missing but parity is enabled")
-        elif not check_parity(byte_value, parity_bit, config.parity):
+        elif not check_parity(byte_value & ((1 << config.data_bits) - 1), parity_bit, config.parity):
             errors.append("Parity bit does not match computed parity")
 
     # Stop bits must all be high

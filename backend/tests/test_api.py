@@ -637,4 +637,4 @@ def test_spi_diagnose_detects_cpol_mismatch_via_api():
     assert response.status_code == 200, response.text
     data = response.json()
     ids = [d["diagnosticId"] for d in data["diagnostics"]]
-    assert "SPI-CPOL-MISMATCH" in ids, f"Expected SPI-CPOL-MISMATCH in {ids}"
+    assert "SPI-CPOL-MISMATCH" not in ids, f"Valid idle-high mode must not be diagnosed as a mismatch: {ids}"

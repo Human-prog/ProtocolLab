@@ -498,10 +498,7 @@ class TestDiagnostics:
         diag = SpiDiagnostics()
         result = diag.diagnose_with_config(response)
         ids = [d["diagnosticId"] for d in result["diagnostics"]]
-        assert "SPI-CPOL-MISMATCH" in ids
-        d = [d for d in result["diagnostics"] if d["diagnosticId"] == "SPI-CPOL-MISMATCH"][0]
-        assert d["severity"] == "confirmed"
-        assert d["rootCause"] is not None
+        assert "SPI-CPOL-MISMATCH" not in ids
 
     def test_cpha_mismatch_diagnostic(self):
         engine = SpiEngine()
@@ -509,7 +506,7 @@ class TestDiagnostics:
         diag = SpiDiagnostics()
         result = diag.diagnose_with_config(response)
         ids = [d["diagnosticId"] for d in result["diagnostics"]]
-        assert "SPI-CPHA-MISMATCH" in ids
+        assert "SPI-CPHA-MISMATCH" not in ids
 
     def test_bit_order_mismatch_diagnostic(self):
         engine = SpiEngine()
@@ -519,7 +516,7 @@ class TestDiagnostics:
         diag = SpiDiagnostics()
         result = diag.diagnose_with_config(response)
         ids = [d["diagnosticId"] for d in result["diagnostics"]]
-        assert "SPI-BIT-ORDER-MISMATCH" in ids
+        assert "SPI-BIT-ORDER-MISMATCH" not in ids
 
     def test_mosi_stuck_low_diagnostic(self):
         engine = SpiEngine()

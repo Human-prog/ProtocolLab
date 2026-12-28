@@ -1,9 +1,12 @@
 """FastAPI application entry point."""
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.core.config import settings
@@ -38,3 +41,21 @@ app.include_router(router, prefix="/api/v1")
 @app.get("/health", include_in_schema=False)
 def root_health():
     return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# Static file serving for the React frontend
+# ---------------------------------------------------------------------------
+# The built frontend (index.html + assets) is served from backend/app/dist/.
+# In development, this is the pre-built Vite output.
+# In production (packaged .exe), this is the same directory with the built files.
+# ---------------------------------------------------------------------------
+
+_frontend_dist = settings.frontend_dist_path
+
+if _frontend_dist and Path(_frontend_dist).exists():
+    app.mount(
+        "/",
+        StaticFiles(directory=_frontend_dist, html=True),
+        name="frontend",
+    )

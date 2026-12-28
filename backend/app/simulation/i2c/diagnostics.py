@@ -200,6 +200,15 @@ class I2cDiagnostics:
                 )
             )
 
+        clocks = [e for e in events if ev_name(e) == "SCL"]
+        if clocks and not any(ev_value(e) for e in clocks):
+            diagnostics.append(self._make_diag(
+                diagnostic_id="I2C-SCL-STUCK-LOW", severity="confirmed", affected_event_id=None,
+                expected_behavior="SCL toggles high and low", observed_behavior="SCL remains low throughout the capture",
+                evidence=[f"{len(clocks)} SCL events, all low"], root_cause="Clock line held low",
+                explanation="No rising clock edge is available to sample data.",
+                suggested_correction="Release SCL and check the clock generator and pull-up resistor."))
+
         return {
             "simulationId": response.simulation_id,
             "diagnostics": diagnostics,

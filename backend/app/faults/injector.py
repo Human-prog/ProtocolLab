@@ -159,6 +159,7 @@ class FaultInjector:
         response.events = self._apply_uart_event_faults(
             response.events, fault_type, fault_config
         )
+        self._refresh_decoded(response)
         return response
 
     def _apply_uart_event_faults(self, events, fault_type: str, fault_config: dict):
@@ -253,6 +254,7 @@ class FaultInjector:
         response.events = self._apply_i2c_event_faults(
             response.events, fault_type, fault_config, response.transactions
         )
+        self._refresh_decoded(response)
         return response
 
     def _apply_i2c_event_faults(
@@ -388,6 +390,7 @@ class FaultInjector:
         response.events = self._apply_spi_event_faults(
             response.events, fault_type, fault_config, response.transactions
         )
+        self._refresh_decoded(response)
         return response
 
     def _apply_spi_event_faults(
@@ -449,3 +452,24 @@ class FaultInjector:
                     break
 
         return events
+
+    def _refresh_decoded(self, response):
+        """Decode observed data events after a fault, preserving source payload separately."""
+        def get(event, key):
+            if isinstance(event, dict):
+                return event[key]
+            return getattr(event, {"eventType": "event_type", "signalName": "signal_name", "signalValue": "signal_value"}[key])
+        def values(signal, size, lsb):
+            bits = [get(e, "signalValue") for e in response.events if get(e, "eventType") == "dataBit" and get(e, "signalName") == signal]
+            return [sum(int(b) << (j if lsb else size - 1 - j) for j, b in enumerate(bits[i:i+size])) for i in range(0, len(bits), size)]
+        def update(prefix, data):
+            response.decoded[prefix + "Hex" if prefix else "hex"] = " ".join(f"{v:02X}" for v in data)
+            response.decoded[prefix + "Ascii" if prefix else "ascii"] = "".join(chr(v) if 32 <= v <= 126 else "." for v in data)
+            response.decoded[prefix + "Binary" if prefix else "binary"] = " ".join(format(v, "08b") for v in data)
+        if response.protocol == "uart":
+            update("", values(response.config.sender.label, response.config.sender.data_bits, True))
+        elif response.protocol == "i2c":
+            update("data", values("SDA", 8, False))
+        else:
+            for signal in ("MOSI", "MISO"):
+                update(signal.lower(), values(signal, 8, response.config.config.bit_order == "lsb"))

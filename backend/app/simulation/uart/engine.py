@@ -144,7 +144,7 @@ class UartEngine:
             )
 
         # Decoded output
-        decoded = self._build_decoded(byte_values, request.payload_format)
+        decoded = self._build_decoded([b & ((1 << sender.data_bits) - 1) for b in byte_values], request.payload_format)
 
         # Timing
         total_bits = sum(

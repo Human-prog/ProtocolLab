@@ -19,9 +19,9 @@ from app.schemas.events import (
 class UartDiagnostics:
     """Deterministic, evidence-backed diagnostic rules for UART."""
 
-    def diagnose(self, request: UartDiagnoseRequest) -> UartDiagnoseResponse:
+    def diagnose(self, request: UartDiagnoseRequest, parity: str = "even", data_count: int = 8) -> UartDiagnoseResponse:
         diagnostics: list[DiagnosticResult] = []
-        events = request.events
+        events = request.events or []
 
         # Index events by type for easy lookup
         start_bits = [e for e in events if e.event_type == "startBit"]
@@ -59,10 +59,10 @@ class UartDiagnostics:
         # even-parity computation over the immediately preceding data bits.
         for pb in parity_bits:
             # Gather the data bits belonging to this frame (simplified: last 8 data bits before this parity)
-            preceding = [e for e in data_bits if e.timestamp < pb.timestamp][-8:]
+            preceding = [e for e in data_bits if e.timestamp < pb.timestamp][-data_count:]
             if preceding:
                 ones = sum(1 for e in preceding if e.signal_value is True)
-                expected_even = ones % 2 == 0  # parity bit = 1 to make even
+                expected_even = {"even": ones % 2 == 1, "odd": ones % 2 == 0, "mark": True, "space": False}.get(parity, False)
                 observed = pb.signal_value is True
                 if observed != expected_even:
                     diagnostics.append(
@@ -212,12 +212,22 @@ class UartDiagnostics:
                 )
             )
 
+        expected_stops = len(response.frames) * int(sender.stop_bits)
+        actual_stops = sum(e.event_type == "stopBit" for e in response.events)
+        if actual_stops < expected_stops:
+            diagnostics.append(DiagnosticResult(
+                diagnostic_id="UART-STOP-MISSING", severity="confirmed", protocol="uart",
+                expected_behavior=f"{expected_stops} stop bits", observed_behavior=f"Only {actual_stops} stop bits present",
+                evidence=[f"Expected {expected_stops}; observed {actual_stops}"],
+                root_cause="Missing frame termination", explanation="One or more frames lack the configured stop bits.",
+                suggested_correction="Restore the stop bits and retransmit."))
+
         # Also run event-level diagnostics
         event_req = UartDiagnoseRequest(
             simulation_id=response.simulation_id,
             events=response.events,
         )
-        event_diagnostics = self.diagnose(event_req)
+        event_diagnostics = self.diagnose(event_req, sender.parity, sender.data_bits)
         diagnostics.extend(event_diagnostics.diagnostics)
 
         return UartDiagnoseResponse(

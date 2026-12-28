@@ -94,51 +94,25 @@ class SpiEngine:
 
         tx_bits = build_transaction_bits(config)
 
-        # Assert chip select (active low)
-        add_event("chipSelect", "CS", False)
+        add_event("chipSelect", "CS", not config.chip_select)
         time += hp
-
-        # Let SCLK reach idle state if needed
-        sclk_transition(config.cpol)
-        time += hp
-
-        # Transmit each byte (full-duplex: MOSI + MISO simultaneously)
-        total_bits = 0
         for byte_idx, byte_bits in enumerate(tx_bits["mosi_bytes"]):
             for bit_idx, bit in enumerate(byte_bits):
-                # Overall bit index within transaction
-                overall_bit_index = byte_idx * 8 + bit_idx
-
-                # Get corresponding MISO bit
-                miso_bit = False
-                if byte_idx < len(tx_bits["miso_bytes"]) and bit_idx < len(tx_bits["miso_bytes"][byte_idx]):
-                    miso_bit = tx_bits["miso_bytes"][byte_idx][bit_idx]
-
-                # Data changes on non-sampling edge, sampled on sampling edge
-                # For simplicity: drive data on falling edge, sample on rising
-                # (actual edge depends on CPOL/CPHA but we model deterministically)
-                # Drive MOSI/MISO while SCLK low
-                sclk_transition(False)  # SCLK low - data setup
-                time += hp
-                set_mosi_miso(
-                    bit, miso_bit, overall_bit_index,
-                    str(int(bit)), str(int(miso_bit)),
-                )
-                # SCLK goes high - data sampled
-                sclk_transition(True)  # SCLK high - sample
-                time += hp
-                total_bits += 1
-
-        # Deassert chip select
+                miso = tx_bits["miso_bytes"][byte_idx][bit_idx] if byte_idx < len(tx_bits["miso_bytes"]) else False
+                if config.cpha:
+                    add_event("clockTransition", "SCLK", not config.cpol)
+                    set_mosi_miso(bit, miso, byte_idx * 8 + bit_idx, str(int(bit)), str(int(miso)))
+                    time += hp
+                    add_event("clockTransition", "SCLK", config.cpol)
+                    time += hp
+                else:
+                    set_mosi_miso(bit, miso, byte_idx * 8 + bit_idx, str(int(bit)), str(int(miso)))
+                    time += hp
+                    add_event("clockTransition", "SCLK", not config.cpol)
+                    time += hp
+                    add_event("clockTransition", "SCLK", config.cpol)
+        time += hp
         add_event("chipSelect", "CS", True)
-        time += hp
-
-        # Return SCLK to idle
-        sclk_transition(config.cpol)
-        time += hp
-
-        # Idle again
-        add_event("idle", "CS", True)
         add_event("idle", "SCLK", config.cpol)
 
         # Build transaction dict (camelCase keys for API contract)
@@ -162,7 +136,7 @@ class SpiEngine:
 
         # Timing
         total_bits_count = sum(len(b) for b in tx_bits["mosi_bytes"])
-        total_duration = total_bits_count * hp * 2  # each bit = 2 half-periods
+        total_duration = time
 
         # Serialize events to camelCase dicts
         event_dicts = [e.model_dump(by_alias=True) for e in events]
@@ -194,26 +168,26 @@ class SpiEngine:
     def _build_decoded(self, config: SpiConfig, tx_bits: dict) -> dict:
         """Build the decoded output dictionary."""
         mosi_hex = " ".join(
-            f"{sum((1 << (7 - i)) if b else 0 for i, b in enumerate(byte)):02X}"
+            f"{sum((1 << (i if config.bit_order == "lsb" else 7 - i)) if b else 0 for i, b in enumerate(byte)):02X}"
             for byte in tx_bits["mosi_bytes"]
         )
         mosi_bytes_vals = [
-            sum((1 << (7 - i)) if b else 0 for i, b in enumerate(byte))
+            sum((1 << (i if config.bit_order == "lsb" else 7 - i)) if b else 0 for i, b in enumerate(byte))
             for byte in tx_bits["mosi_bytes"]
         ]
         mosi_ascii = "".join(
             chr(b) if 32 <= b <= 126 else "." for b in mosi_bytes_vals
         )
         mosi_binary = " ".join(
-            "".join("1" if b else "0" for b in byte) for byte in tx_bits["mosi_bytes"]
+            format(value, "08b") for value in mosi_bytes_vals
         )
 
         miso_hex = " ".join(
-            f"{sum((1 << (7 - i)) if b else 0 for i, b in enumerate(byte)):02X}"
+            f"{sum((1 << (i if config.bit_order == "lsb" else 7 - i)) if b else 0 for i, b in enumerate(byte)):02X}"
             for byte in tx_bits["miso_bytes"]
         )
         miso_bytes_vals = [
-            sum((1 << (7 - i)) if b else 0 for i, b in enumerate(byte))
+            sum((1 << (i if config.bit_order == "lsb" else 7 - i)) if b else 0 for i, b in enumerate(byte))
             for byte in tx_bits["miso_bytes"]
         ]
         miso_ascii = "".join(
