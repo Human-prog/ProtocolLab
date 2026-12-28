@@ -45,3 +45,27 @@ def test_i2c_stuck_clock_and_data():
     run = simulate('i2c', {'config': dict(address=72, dataBytes=[72, 105])})
     assert 'I2C-SCL-STUCK-LOW' in diagnose('i2c', fault('i2c', run, 'sclStuckLow'))
     assert fault('i2c', run, 'sdaStuckLow')['decoded']['dataHex'] == '00 00'
+
+@pytest.mark.parametrize('baud', [1, 2_000_000, 2_000_001, 4_000_000])
+def test_baud_fault_stays_within_supported_range(baud):
+    side = dict(label='TX', baudRate=baud)
+    run = simulate('uart', dict(payload='Hi', sender=side, receiver=side))
+    changed = fault('uart', run, 'baudMismatch')
+    receiver = changed['config']['receiver']['baudRate']
+    assert 1 <= receiver <= 4_000_000 and receiver != baud
+    assert 'UART-BAUD-MISMATCH' in diagnose('uart', changed)
+
+@pytest.mark.parametrize('kind,field', [('cpolMismatch', 'cpol'), ('cphaMismatch', 'cpha')])
+def test_spi_mismatch_description_matches_reversed_high_mode(kind, field):
+    run = simulate('spi', {'config': dict(cpol=True, cpha=True, dataBytes=[72])})
+    changed = fault('spi', run, kind)
+    response = client.post('/api/v1/spi/diagnose', json={'simulationId': changed['simulationId']})
+    item = next(d for d in response.json()['diagnostics'] if field.upper() in d['diagnosticId'])
+    if kind == 'cpolMismatch':
+        # CPOL=True injected → reversed to CPOL=False; exact strings, not substrings.
+        assert item['observedBehavior'] == "SCLK idle state is low (CPOL=0)"
+        assert item['suggestedCorrection'] == "Restore CPOL=1 from the original capture."
+    else:
+        # CPHA=True injected → reversed to CPHA=False; exact strings, not substrings.
+        assert item['observedBehavior'] == "Data sampled on leading edge (CPHA=0)"
+        assert item['suggestedCorrection'] == "Restore CPHA=1 from the original capture."

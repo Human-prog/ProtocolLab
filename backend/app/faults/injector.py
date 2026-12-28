@@ -114,10 +114,25 @@ class FaultInjector:
         }
 
         if fault_type == "baudMismatch":
-            new_baud = int(fault_config.get("receiverBaudRate", new_sender.baud_rate * 2))
+            # Receiver tolerance is 1..4,000,000 baud (UartSideConfig). When no
+            # explicit receiverBaudRate is supplied, choose the mismatch so it
+            # stays inside that window: double up to 2,000,000 baud, and halve
+            # above 2,000,000 because doubling would exceed the 4,000,000 cap.
+            if "receiverBaudRate" in fault_config:
+                new_baud = int(fault_config["receiverBaudRate"])
+                baud_policy = "explicit"
+            elif new_sender.baud_rate <= 2_000_000:
+                new_baud = new_sender.baud_rate * 2
+                baud_policy = "default-double"
+            else:
+                new_baud = new_sender.baud_rate // 2
+                baud_policy = "default-halve"
             new_receiver.baud_rate = new_baud
+            applied_fault["effectiveBaudRate"] = new_baud
+            applied_fault["baudPolicy"] = baud_policy
             applied_fault["description"] = (
-                f"Receiver baud rate changed to {new_baud} (sender: {new_sender.baud_rate})"
+                f"Receiver baud rate changed to {new_baud} "
+                f"(sender: {new_sender.baud_rate}; policy: {baud_policy})"
             )
         elif fault_type == "parityMismatch":
             new_parity = fault_config.get(

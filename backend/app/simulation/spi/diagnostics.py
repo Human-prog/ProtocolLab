@@ -46,20 +46,19 @@ class SpiDiagnostics:
 
         # Rule: SPI-CPOL-MISMATCH (confirmed)
         # Detected when master and slave CPOL expectations differ.
-        # Since we model one master, we flag when CPOL=1 (idle high) as it's
-        # less common and can cause issues with slaves expecting idle low.
+        # An injected mismatch changes the original capture's configured polarity.
         if fault == "cpolMismatch":
             diagnostics.append(
                 self._make_diag(
                     diagnostic_id="SPI-CPOL-MISMATCH",
                     severity="confirmed",
                     affected_event_id=None,
-                    expected_behavior="SCLK idle state matches slave expectation (typically low)",
-                    observed_behavior=f"SCLK idle state is high (CPOL=1)",
+                    expected_behavior=f"Original clock polarity CPOL={int(not config.cpol)}",
+                    observed_behavior=f"SCLK idle state is {'high' if config.cpol else 'low'} (CPOL={int(config.cpol)})",
                     evidence=[f"Config clockPolarity={config.cpol}"],
-                    root_cause="Master configured with CPOL=1, slave may expect CPOL=0",
-                    explanation="The master idles SCLK high. If the slave expects SCLK idle low, the first clock edge will be misinterpreted, causing bit shifts or corrupted data.",
-                    suggested_correction="Set CPOL=0 (idle low) unless the slave explicitly requires idle-high clock.",
+                    root_cause="Injected polarity change from the original capture",
+                    explanation="The injected fault reverses the clock idle level relative to the original configuration, changing which physical edge is leading.",
+                    suggested_correction=f"Restore CPOL={int(not config.cpol)} from the original capture.",
                 )
             )
 
@@ -71,12 +70,12 @@ class SpiDiagnostics:
                     diagnostic_id="SPI-CPHA-MISMATCH",
                     severity="confirmed",
                     affected_event_id=None,
-                    expected_behavior="Data sampled on the correct clock edge per slave timing",
-                    observed_behavior=f"Data sampled on trailing edge (CPHA=1)",
+                    expected_behavior=f"Original clock phase CPHA={int(not config.cpha)}",
+                    observed_behavior=f"Data sampled on {'trailing' if config.cpha else 'leading'} edge (CPHA={int(config.cpha)})",
                     evidence=[f"Config clockPhase={config.cpha}"],
                     root_cause="Master and slave disagree on clock phase",
-                    explanation="CPHA=1 means data is sampled on the trailing (second) clock edge. If the slave samples on the leading edge, data will be sampled one bit late, causing corruption.",
-                    suggested_correction="Set CPHA=0 (sample on leading edge) unless the slave explicitly requires trailing-edge sampling.",
+                    explanation="The injected fault changes the sampling edge relative to the original configuration.",
+                    suggested_correction=f"Restore CPHA={int(not config.cpha)} from the original capture.",
                 )
             )
 

@@ -39,6 +39,17 @@ LSB first (bit 0 transmitted first).
 - Missing stop bit
 - Extra start bit
 
+### Receiver Baud Tolerance (Fault Injection Default)
+
+When a `baudMismatch` fault is injected without an explicit `receiverBaudRate`, the default receiver baud is a documented receiver-tolerance rule:
+
+- `sender.baudRate × 2` when `sender.baudRate ≤ 2,000,000` — stays within the supported 1–4,000,000 baud range.
+- `sender.baudRate ÷ 2` (integer division) when `sender.baudRate > 2,000,000` — halving keeps high baud rates in range instead of doubling past 4,000,000.
+
+Boundary behavior: exactly 2,000,000 doubles to 4,000,000; 2,000,001 halves to 1,000,000.
+
+The injected fault's description carries the effective baud — `Receiver baud rate changed to {new_baud} (sender: {sender_baud})` — so a rerun can reproduce why a rate above 2M (e.g. 2,500,000 → 1,250,000) behaved differently from one at or below 2M.
+
 ### Diagnostic Rules
 
 | Rule | Condition | Severity |
