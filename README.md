@@ -61,6 +61,23 @@ npm run dev
 
 The frontend proxies API calls to `http://localhost:8000` during development.
 
+### Standalone HTML workbench
+
+The UART, I²C, and SPI workbench is authored in
+`frontend/public/workbench.html`. With the backend running and the frontend
+built, open `http://127.0.0.1:8000/workbench.html`. It includes time-scaled
+multi-signal waveforms, keyboard event inspection, decoded output, and
+protocol-specific fault injection with restoration of the original capture.
+
+Run `npm run build` in `frontend/` after changes. Vite includes the HTML in
+`frontend/dist/`, and the build synchronizes it to the backend's packaged
+HTML entry point. The existing React app remains available at `/` in a
+source checkout. The standalone file can also be opened directly while the
+backend runs on port 8000.
+
+The frontend test command includes standalone-workbench regression tests for
+protocol routing, edited payloads, event timing, faults, reset, and validation.
+
 ### Tests
 
 Backend:
