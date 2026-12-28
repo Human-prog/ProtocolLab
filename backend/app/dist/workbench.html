@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ProtocolLab — Signal workbench</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1217; --surface: #141c23; --raised: #1c2832; --line: #2a3945;
+      --text: #e8f0f5; --muted: #9cabb9; --accent: #67dcc0; --ink: #092b22;
+      --amber: #f3c375; --red: #ffa298; --blue: #8fc8fa; --violet: #c5b2f3;
+      --mono: Consolas, 'Cascadia Code', monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Segoe UI', sans-serif; }
+    ::selection { background: var(--accent); color: var(--ink); }
+    * { scrollbar-color: var(--line) var(--bg); scrollbar-width: thin; }
+    button, input, select { font: inherit; }
+    button, select { cursor: pointer; }
+    button { color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 9px 14px; min-height: 42px; }
+    button:hover:not(:disabled) { background: #2a373c; border-color: var(--muted); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    input, select { width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); padding: 9px 10px; caret-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 27px; font-weight: 600; letter-spacing: -.025em; }
+    h2 { font-size: 16px; font-weight: 600; }
+    h3 { font-size: 14px; font-weight: 600; }
+    small, .muted { color: var(--muted); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .shell { max-width: 1680px; margin: auto; padding: 0 28px; }
+    .topbar { height: 72px; padding: 0 4px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 650; font-size: 18px; }
+    .brand svg { width: 32px; height: 32px; color: var(--accent); padding: 4px; background: #16372f; border-radius: 7px; }
+    .brand span:last-child { color: var(--muted); font-size: 13px; font-weight: 400; border-left: 1px solid var(--line); padding-left: 16px; margin-left: 8px; }
+    .connection { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; }
+    .dot { height: 7px; width: 7px; border-radius: 50%; background: var(--muted); }
+    .connection[data-online="true"] .dot { background: var(--accent); }
+    .connection[data-online="false"] .dot { background: var(--red); }
+    .intro { padding: 28px 4px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .intro p { color: var(--muted); margin-top: 4px; }
+    .protocols { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    .protocols button { min-width: 78px; min-height: 36px; padding: 6px 16px; background: transparent; border-color: transparent; }
+    .protocols button[aria-pressed="true"] { background: #25473f; color: #9aefd7; border-color: #3c7665; font-weight: 650; }
+    .workspace { display: grid; grid-template-columns: 248px minmax(0, 1fr) 270px; gap: 20px; align-items: start; }
+    .configuration { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    .section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .section-title small { font-family: var(--mono); font-size: 12px; }
+    .field { display: grid; gap: 7px; margin-bottom: 18px; }
+    .field > span, .field > label { font-size: 12px; color: var(--muted); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .configuration hr { margin: 22px 0; border: 0; border-top: 1px solid var(--line); }
+    .help { color: var(--muted); font-size: 12px; margin: 8px 0 18px; }
+    .primary { background: var(--accent); color: var(--ink); border-color: var(--accent); font-weight: 650; width: 100%; min-height: 44px; }
+    .primary:hover:not(:disabled) { background: #8ae9d0; border-color: #8ae9d0; }
+    .primary svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
+    .center { min-width: 0; padding: 20px 0 0; }
+    .capture-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .capture-head p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .tag { font: 12px/1.5 'Segoe UI', sans-serif; color: var(--muted); background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; white-space: nowrap; }
+    .tag[data-state="captured"] { color: var(--accent); background: #14342c; border-color: #285a49; }
+    .tag[data-state="fault"] { color: var(--amber); background: #342b1c; border-color: #6c5530; }
+    .scope { position: relative; background: #0a1015; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    button, input, select { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    .capture-sweep { position: absolute; inset: 0; pointer-events: none; border-right: 2px solid var(--accent); background: linear-gradient(90deg, transparent 85%, #65ddbe18); }
+    .workspace[aria-busy="true"] .scope { border-color: var(--amber); }
+    @media (prefers-reduced-motion: reduce) {
+      button, input, select { transition-duration: 0ms; }
+      button:active:not(:disabled) { transform: none; }
+    }
+    .scope-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #121c25; border-bottom: 1px solid var(--line); }
+    .scope-toolbar span { font-size: 12px; color: var(--muted); }
+    .scope-toolbar select { width: auto; min-height: 32px; padding: 4px 8px; font-size: 12px; }
+    .wave-scroll { overflow: auto; min-height: 255px; }
+    #waveform { display: block; width: 100%; min-width: 570px; }
+    #waveform text { font: 12px var(--mono); fill: var(--muted); }
+    #waveform .hit { fill: transparent; cursor: pointer; }
+    #waveform .hit:hover, #waveform .hit:focus, #waveform .hit.selected { fill: #65ddbe25; outline: none; stroke: var(--accent); stroke-width: 1; }
+    .empty { color: var(--muted); text-align: center; padding: 65px 24px; }
+    .empty strong { color: var(--text); display: block; font-weight: 500; margin-bottom: 8px; }
+    .scope-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); font: 12px var(--mono); color: var(--muted); }
+    .decoded { margin-top: 24px; }
+    .decoded h2 { margin-bottom: 14px; }
+    .data-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .data-row dt { color: var(--muted); font-size: 12px; }
+    .data-row dd { margin: 0; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .data-row:first-child dd { color: var(--accent); }
+    dl { margin: 0; }
+    .inspector { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .inspector .help { margin-top: 6px; }
+    .inspector .data-row { grid-template-columns: 82px minmax(0,1fr); padding: 9px 0; gap: 8px; }
+    .inspector .data-row dd { font-size: 12px; }
+    .faults { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
+    .faults select { margin: 4px 0 12px; }
+    .fault-buttons { display: flex; gap: 8px; }
+    .fault-buttons button { flex: 1; font-size: 12px; padding: 8px; }
+    #fault-status { color: var(--muted); font-size: 12px; margin-top: 12px; }
+    #fault-status[data-active="true"] { color: var(--amber); }
+    .diagnostics { grid-column: 2 / 4; border-top: 1px solid var(--line); padding: 22px 0 8px; }
+    .diagnostics .section-title { margin-bottom: 12px; }
+    #diagnostic-list { display: grid; gap: 12px; }
+    .diagnostic { padding: 16px 0; border-top: 1px solid var(--line); }
+    .diagnostic header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .severity { color: var(--amber); font-size: 12px; text-transform: capitalize; padding: 3px 8px; border: 1px solid currentColor; border-radius: 4px; }
+    .severity.confirmed { color: var(--red); }
+    .severity.informational { color: var(--blue); }
+    .diagnostic p { max-width: 75ch; margin: 5px 0; color: var(--muted); font-size: 13px; }
+    .diagnostic .correction { color: var(--text); }
+    details { margin-top: 10px; color: var(--muted); font-size: 12px; }
+    summary { cursor: pointer; }
+    details ul { overflow-wrap: anywhere; padding-left: 18px; }
+    .log { margin: 0 0 24px; grid-column: 2 / 4; border-top: 1px solid var(--line); padding-top: 16px; }
+    #event-log { max-height: 150px; overflow: auto; font: 12px/1.8 var(--mono); padding: 10px 0; }
+    #event-log div { overflow-wrap: anywhere; }
+    .error { color: var(--red); border: 1px solid #83514c; background: #2d1e1c; padding: 12px 16px; margin: 0 30px 20px; border-radius: 6px; }
+    footer { border-top: 1px solid var(--line); padding: 18px 4px; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
+    @media (min-width: 1101px) { .configuration { grid-row: 1 / 4; } }
+    @media (max-width: 1100px) {
+      .workspace { grid-template-columns: 238px minmax(0,1fr); gap: 20px; }
+      .configuration { grid-row: 1 / 3; }
+      .inspector { grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .faults { margin: 0; padding: 0; border: 0; }
+      .diagnostics, .log { grid-column: 1 / 3; }
+    }
+    @media (max-width: 700px) {
+      .shell { padding: 0 16px; }
+      .topbar { height: 60px; padding: 0 16px; }
+      .brand span:last-child { display: none; }
+      .intro { padding: 22px 0; display: block; }
+      h1 { font-size: 24px; }
+      .protocols { margin-top: 20px; }
+      .protocols button { flex: 1; }
+      .workspace { display: flex; flex-direction: column; align-items: stretch; }
+      .configuration { width: 100%; padding: 20px 16px; }
+      #protocol-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+      #protocol-fields .pair { grid-column: 1 / -1; }
+      .center { width: 100%; padding: 6px 0; }
+      .inspector { display: block; padding: 22px 16px; }
+      .faults { margin-top: 26px; }
+      .diagnostics { width: 100%; padding: 22px 0; }
+      .log { margin: 0 0 20px; }
+      .error { margin: 0 16px 16px; }
+      footer { padding: 14px 16px; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M2 22h7V10h8v12h7V10h6" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>ProtocolLab<span>Signal workbench</span></div>
+    <div class="connection" id="connection" role="status"><span class="dot"></span><span id="connection-text">Checking engine…</span></div>
+  </header>
+  <section class="intro">
+    <div><h1>Every bit tells a story.</h1><p>Configure a transmission. Inspect the signals. Find the fault.</p></div>
+    <nav class="protocols" aria-label="Communication protocol"><button type="button" data-protocol="uart" aria-pressed="true">UART</button><button type="button" data-protocol="i2c" aria-pressed="false">I²C</button><button type="button" data-protocol="spi" aria-pressed="false">SPI</button></nav>
+  </section>
+  <div id="error" class="error" role="alert" hidden></div>
+  <main class="workspace">
+    <form class="configuration" id="configuration">
+      <div class="section-title"><h2>Configuration</h2><small id="protocol-label">UART</small></div>
+      <div id="protocol-fields"></div>
+      <hr>
+      <label class="field"><span>Payload format</span><select id="format"><option value="text">Text / ASCII</option><option value="hex">Hexadecimal</option><option value="binary">Binary</option></select></label>
+      <label class="field"><span id="payload-label">Transmit payload</span><input id="payload" value="Hi" maxlength="256" required autocomplete="off" spellcheck="false" class="mono" aria-describedby="payload-help"></label>
+      <p class="help" id="payload-help">Enter up to 256 ASCII characters.</p>
+      <button type="submit" class="primary" id="simulate"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2l9 6-9 6z"/></svg><span>Run simulation</span></button>
+    </form>
+    <section class="center" aria-label="Simulation results">
+      <div class="capture-head"><div><h2>Signal capture</h2><p id="capture-description">Run a simulation to capture your transmission.</p></div><span class="tag" id="capture-status" role="status">Ready</span></div>
+      <div class="scope">
+        <div class="scope-toolbar"><span id="signal-label">TX · digital signal</span><label><span>Zoom </span><select id="zoom" aria-label="Waveform zoom"><option value="1">Fit</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
+        <div class="wave-scroll"><div id="wave-empty" class="empty"><strong>Your transmission starts here.</strong>Set the payload and run a simulation to see each signal.</div><svg id="waveform" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Interactive signal waveform" hidden></svg></div>
+        <div class="scope-footer"><span id="timing">Duration —</span><span>Click or focus an interval to inspect</span></div>
+      </div>
+      <section class="decoded"><h2>Decoded payload</h2><dl id="decoded"><div class="data-row"><dt>Hexadecimal</dt><dd>—</dd></div><div class="data-row"><dt>Binary</dt><dd>—</dd></div><div class="data-row"><dt>ASCII</dt><dd>—</dd></div></dl></section>
+    </section>
+    <aside class="inspector">
+      <section><h2>Event inspector</h2><p class="help">Select a signal interval to examine its state.</p><dl id="inspection"></dl></section>
+      <section class="faults"><h2>Fault injection</h2><p class="help">Apply a fault to the original capture and compare the result.</p><label class="field"><span>Fault scenario</span><select id="fault"></select></label><div class="fault-buttons"><button id="apply-fault" type="button" disabled>Apply fault</button><button id="reset" type="button" disabled>Restore original</button></div><p id="fault-status" role="status">No fault applied.</p></section>
+    </aside>
+    <section class="diagnostics"><div class="section-title"><h2>Diagnostics</h2><small id="diagnostic-count">Awaiting capture</small></div><div id="diagnostic-list"><p class="muted">Run a simulation for evidence-backed diagnostics and suggested corrections.</p></div></section>
+    <details class="log"><summary>Simulation event log <span id="event-count"></span></summary><div id="event-log"></div></details>
+  </main>
+  <footer><span>Deterministic simulations · UART / I²C / SPI</span><span>Simulated time, not a live hardware capture</span></footer>
+</div>
+<script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+  const state = { protocol: 'uart', original: null, current: null, busy: false, selection: null };
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const runningMotion = new Map();
+  function motion(element, frames, duration = 180) {
+    runningMotion.get(element)?.cancel();
+    if (!element.animate) return;
+    const animation = element.animate(frames, { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    runningMotion.set(element, animation);
+    animation.finished.then(() => {
+      if (runningMotion.get(element) === animation) runningMotion.delete(element);
+    }).catch(() => {});
+  }
+  function captureMotion() {
+    const scope = document.querySelector('.scope');
+    scope.querySelector('.capture-sweep')?.remove();
+    motion($('capture-status'), [{ opacity: .55 }, { opacity: 1 }], 180);
+    if (reducedMotion?.matches || !scope.animate) return;
+    const sweep = node('div', undefined, 'capture-sweep');
+    sweep.setAttribute('aria-hidden', 'true');
+    scope.append(sweep);
+    const animation = sweep.animate([{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)', opacity: .7 }, { transform: 'translateX(0)', opacity: 0 }], { duration: 550, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    animation.finished.then(() => sweep.remove()).catch(() => sweep.remove());
+  }
+  reducedMotion?.addEventListener('change', () => {
+    if (reducedMotion.matches) {
+      document.querySelector('.capture-sweep')?.remove();
+      runningMotion.forEach(animation => animation.cancel());
+      runningMotion.clear();
+    }
+  });
+  const names = { uart: 'UART', i2c: 'I²C', spi: 'SPI' };
+  const faults = {
+    uart: [['stopBitLow', 'Stop bit held low'], ['parityError', 'Parity bit corrupted'], ['baudMismatch', 'Receiver baud mismatch'], ['missingStopBit', 'Missing stop bit'], ['dataBitCorrupt', 'Data bit corrupted']],
+    i2c: [['nackOnAddress', 'Address not acknowledged'], ['stopMissing', 'Missing STOP condition'], ['startMissing', 'Missing START condition'], ['sdaStuckLow', 'SDA held low'], ['sclStuckLow', 'SCL held low']],
+    spi: [['mosiStuckLow', 'MOSI held low'], ['misoStuckLow', 'MISO held low'], ['sclkStuckLow', 'Clock held low'], ['cpolMismatch', 'Clock polarity mismatch'], ['cphaMismatch', 'Clock phase mismatch']]
+  };
+  const fields = {
+    uart: '<label class="field"><span>Baud rate</span><input id="baud" type="number" min="1" max="4000000" value="9600" required></label><label class="field"><span>Data bits</span><select id="data-bits"><option>8</option><option>7</option><option>6</option><option>5</option></select></label><div class="pair"><label class="field"><span>Parity</span><select id="parity"><option value="none">None</option><option value="even">Even</option><option value="odd">Odd</option><option value="mark">Mark</option><option value="space">Space</option></select></label><label class="field"><span>Stop bits</span><select id="stop-bits"><option>1</option><option>2</option></select></label></div>',
+    i2c: '<label class="field"><span>Clock frequency (Hz)</span><input id="frequency" type="number" min="1" max="3400000" value="100000" required></label><label class="field"><span>Slave address (decimal)</span><input id="address" type="number" min="0" max="127" value="72" required></label><div class="pair"><label class="field"><span>Direction</span><select id="direction"><option value="write">Write</option><option value="read">Read</option></select></label><label class="field"><span>Read bytes</span><input id="read-count" type="number" min="1" max="256" value="2" required disabled></label></div>',
+    spi: '<label class="field"><span>Clock frequency (Hz)</span><input id="frequency" type="number" min="1" max="50000000" value="1000000" required></label><label class="field"><span>SPI mode</span><select id="mode"><option value="0">0 · CPOL 0 / CPHA 0</option><option value="1">1 · CPOL 0 / CPHA 1</option><option value="2">2 · CPOL 1 / CPHA 0</option><option value="3">3 · CPOL 1 / CPHA 1</option></select></label><div class="pair"><label class="field"><span>Bit order</span><select id="bit-order"><option value="msb">MSB first</option><option value="lsb">LSB first</option></select></label><label class="field"><span>Chip select</span><select id="chip-select"><option value="true">Asserted</option><option value="false">Inactive</option></select></label></div>'
+  };
+  function node(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+  function rows(target, values) {
+    target.replaceChildren(...values.map(([label, value]) => {
+      const row = node('div', undefined, 'data-row');
+      row.append(node('dt', label), node('dd', value === '' || value == null ? '—' : String(value)));
+      return row;
+    }));
+  }
+  function inspect(event) {
+    rows($('inspection'), [['Signal', event?.signalName], ['Bit index', event?.bitIndex], ['State', event ? (event.signalValue ? 'HIGH · 1' : 'LOW · 0') : null], ['Field', event?.eventType], ['Time', event ? time(event.timestamp) : null], ['Data', event?.dataValue]]);
+    if (event) motion($('inspection'), [{ backgroundColor: '#65ddbe18' }, { backgroundColor: 'transparent' }], reducedMotion?.matches ? 100 : 240);
+  }
+  function time(seconds) { return `${(seconds * 1000000).toLocaleString('en-US', { maximumFractionDigits: 3 })} µs`; }
+  function setConnection(online) {
+    $('connection').dataset.online = String(online);
+    $('connection-text').textContent = online ? 'Engine connected' : 'Engine unavailable';
+  }
+  async function request(path, body) {
+    let response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+    } catch (error) {
+      setConnection(false);
+      throw new Error('Cannot reach the simulation engine. Start the backend on port 8000, then try again.');
+    }
+    setConnection(true);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      const detail = Array.isArray(error.detail) ? error.detail.map(item => `${item.loc?.slice(1).join('.') || 'Input'}: ${item.msg}`).join('; ') : error.detail;
+      throw new Error(detail || `The engine returned HTTP ${response.status}. Check the configuration and retry.`);
+    }
+    return response.json();
+  }
+  function controls() {
+    document.querySelector('.workspace').setAttribute('aria-busy', String(state.busy));
+    document.querySelectorAll('#configuration input, #configuration select, #configuration button, [data-protocol]').forEach(el => { el.disabled = state.busy; });
+    if ($('read-count')) $('read-count').disabled = state.busy || $('direction').value !== 'read';
+    const reading = state.protocol === 'i2c' && $('direction').value === 'read';
+    $('payload').disabled = state.busy || reading;
+    $('format').disabled = state.busy || reading;
+    $('fault').disabled = state.busy || !state.original;
+    $('apply-fault').disabled = state.busy || !state.original;
+    $('reset').disabled = state.busy || !state.current?.appliedFault;
+    $('simulate').querySelector('span').textContent = state.busy ? 'Processing…' : 'Run simulation';
+  }
+  function selectProtocol(protocol) {
+    state.protocol = protocol; state.original = null; state.current = null; state.selection = null;
+    document.querySelectorAll('[data-protocol]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.protocol === protocol)));
+    $('protocol-label').textContent = names[protocol];
+    $('protocol-fields').innerHTML = fields[protocol];
+    motion($('protocol-fields'), [{ opacity: .65 }, { opacity: 1 }], reducedMotion?.matches ? 80 : 160);
+    $('fault').replaceChildren(...faults[protocol].map(([value, label]) => new Option(label, value)));
+    $('waveform').setAttribute('hidden', ''); $('wave-empty').hidden = false;
+    $('capture-status').textContent = 'Ready'; $('capture-description').textContent = 'Run a simulation to capture your transmission.';
+    $('capture-status').dataset.state = 'ready';
+    $('fault-status').dataset.active = 'false';
+    $('signal-label').textContent = ({ uart: 'TX · digital signal', i2c: 'SDA / SCL · digital signals', spi: 'SCLK / MOSI / MISO / CS' })[protocol];
+    $('timing').textContent = 'Duration —'; $('fault-status').textContent = 'No fault applied.';
+    $('error').hidden = true; $('diagnostic-count').textContent = 'Awaiting capture';
+    $('diagnostic-list').replaceChildren(node('p', 'Run a simulation for evidence-backed diagnostics and suggested corrections.', 'muted'));
+    $('event-log').replaceChildren(); $('event-count').textContent = '';
+    rows($('decoded'), [['Hexadecimal', null], ['Binary', null], ['ASCII', null]]);
+    inspect(null); controls();
+    if ($('direction')) $('direction').addEventListener('change', controls);
+  }
+  function payloadBytes() {
+    const value = $('payload').value;
+    if ($('format').value === 'text') {
+      if (/[^\x00-\x7f]/.test(value)) throw new Error('Use ASCII characters for text payloads, or enter byte values in hexadecimal.');
+      return Array.from(value, character => character.charCodeAt(0));
+    }
+    const hex = $('format').value === 'hex';
+    const tokens = value.trim().split(/\s+/);
+    if (!tokens.every(token => (hex ? /^(?:0x)?[0-9a-f]{1,2}$/i : /^[01]{8}$/).test(token))) throw new Error(hex ? 'Enter space-separated hex bytes, for example 48 69.' : 'Enter space-separated 8-bit bytes, for example 01001000 01101001.');
+    return tokens.map(token => parseInt(token, hex ? 16 : 2));
+  }
+  function buildRequest() {
+    const reading = state.protocol === 'i2c' && $('direction').value === 'read';
+    const bytes = reading ? [] : payloadBytes();
+    if (state.protocol === 'uart') {
+      const config = { baudRate: Number($('baud').value), dataBits: Number($('data-bits').value), parity: $('parity').value, stopBits: Number($('stop-bits').value) };
+      return { protocol: 'uart', payload: bytes.map(byte => byte.toString(16).padStart(2, '0')).join(' '), payloadFormat: 'hex', sender: { label: 'TX', ...config }, receiver: { label: 'RX', ...config } };
+    }
+    const config = { clockFrequency: Number($('frequency').value), dataBytes: bytes };
+    if (state.protocol === 'i2c') Object.assign(config, { address: Number($('address').value), direction: $('direction').value, numBytesToRead: reading ? Number($('read-count').value) : 0 });
+    else Object.assign(config, { cpol: Number($('mode').value) >= 2, cpha: Number($('mode').value) % 2 === 1, bitOrder: $('bit-order').value, chipSelect: $('chip-select').value === 'true', numBytesToRead: bytes.length });
+    return { protocol: state.protocol, config };
+  }
+  function svgNode(tag, attrs, text) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+  function renderWaveform(result) {
+    const svg = $('waveform'); svg.replaceChildren(); svg.removeAttribute('hidden'); $('wave-empty').hidden = true;
+    const signals = [...new Set(result.events.map(event => event.signalName))];
+    const zoom = Number($('zoom').value), width = 760 * zoom, left = 70, right = width - 24;
+    const duration = Math.max(result.timing.totalDuration || 0, ...result.events.map(event => event.timestamp), 0.000000001);
+    const height = Math.max(230, signals.length * 82 + 62);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.style.width = `${zoom * 100}%`;
+    const x = timestamp => left + timestamp / duration * (right - left);
+    const divisions = 6 * zoom;
+    for (let i = 0; i <= divisions; i++) {
+      const px = left + (right - left) * i / divisions;
+      svg.append(svgNode('line', { x1: px, x2: px, y1: 32, y2: height - 18, stroke: '#263339', 'stroke-dasharray': '3 5' }));
+      const milliseconds = duration >= 0.001;
+      const tick = (duration * i / divisions * (milliseconds ? 1000 : 1000000)).toLocaleString('en-US', { maximumFractionDigits: 2 });
+      svg.append(svgNode('text', { x: px, y: 20, 'text-anchor': i === divisions ? 'end' : i === 0 ? 'start' : 'middle' }, `${tick} ${milliseconds ? 'ms' : 'µs'}`));
+    }
+    const colors = ['#65ddbe', '#f3c375', '#8fc8fa', '#c5b2f3'];
+    signals.forEach((signal, lane) => {
+      const events = result.events.filter(event => event.signalName === signal);
+      const top = 48 + lane * 82, bottom = top + 38;
+      const y = value => value ? top : bottom;
+      svg.append(svgNode('text', { x: 12, y: top + 21 }, signal));
+      let path = `M ${x(events[0].timestamp)} ${y(events[0].signalValue)}`;
+      events.forEach((event, index) => {
+        const end = events[index + 1]?.timestamp ?? duration;
+        path += ` H ${x(event.timestamp)} V ${y(event.signalValue)} H ${x(end)}`;
+      });
+      svg.append(svgNode('path', { d: path, fill: 'none', stroke: colors[lane % colors.length], 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+      events.forEach((event, index) => {
+        const end = events[index + 1]?.timestamp ?? duration;
+        const hit = svgNode('rect', { x: x(event.timestamp), y: top - 8, width: Math.max(3, x(end) - x(event.timestamp)), height: 56, class: 'hit', tabindex: 0, role: 'button', 'aria-label': `${signal}, ${event.eventType}, ${event.signalValue ? 'high' : 'low'}, ${time(event.timestamp)}` });
+        const select = () => { svg.querySelectorAll('.selected').forEach(el => el.classList.remove('selected')); hit.classList.add('selected'); state.selection = event.eventId; inspect(event); };
+        hit.addEventListener('click', select); hit.addEventListener('focus', select);
+        hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
+        svg.append(hit);
+        if (state.selection === event.eventId) hit.classList.add('selected');
+      });
+    });
+  }
+  function renderResult(result) {
+    state.current = result; state.selection = null; inspect(null);
+    renderWaveform(result);
+    const decoded = result.decoded;
+    const hex = decoded.hex ?? decoded.dataHex ?? decoded.mosiHex;
+    const binary = decoded.binary ?? decoded.dataBinary ?? decoded.mosiBinary;
+    const ascii = decoded.ascii ?? decoded.dataAscii ?? decoded.mosiAscii;
+    const values = [['Hexadecimal', hex], ['Binary', binary], ['ASCII', ascii]];
+    if (result.protocol === 'i2c') values.push(['Address', `0x${decoded.addressHex} · ${decoded.direction}`]);
+    if (result.protocol === 'spi') values.push(['MISO hex', decoded.misoHex], ['MISO ASCII', decoded.misoAscii]);
+    rows($('decoded'), values);
+    const config = result.config.sender || result.config.config;
+    const rate = config.baudRate ? `${config.baudRate.toLocaleString()} baud` : `${config.clockFrequency.toLocaleString()} Hz`;
+    $('capture-description').textContent = `${names[result.protocol]} · ${rate} · ${result.events.length} events`;
+    $('capture-status').textContent = result.appliedFault ? 'Fault applied' : 'Captured';
+    $('capture-status').dataset.state = result.appliedFault ? 'fault' : 'captured';
+    $('fault-status').dataset.active = String(Boolean(result.appliedFault));
+    $('timing').textContent = `Duration ${time(Math.max(result.timing.totalDuration, ...result.events.map(event => event.timestamp)))}`;
+    $('fault-status').textContent = result.appliedFault ? `Active: ${result.appliedFault.description || result.appliedFault.faultType}` : 'No fault applied. Original capture preserved.';
+    $('event-count').textContent = `(${result.events.length})`;
+    $('event-log').replaceChildren(...result.events.map(event => node('div', `${time(event.timestamp)} · ${event.signalName} · ${event.eventType} · ${event.signalValue ? 'HIGH' : 'LOW'}`)));
+    captureMotion();
+  }
+  async function diagnose(result) {
+    $('diagnostic-count').textContent = 'Checking…';
+    $('diagnostic-list').replaceChildren(node('p', 'Checking captured events…', 'muted'));
+    try {
+      const response = await request(`/api/v1/${result.protocol}/diagnose`, { simulationId: result.simulationId });
+      const diagnostics = response.diagnostics || [];
+      $('diagnostic-count').textContent = `${diagnostics.length} finding${diagnostics.length === 1 ? '' : 's'}`;
+      $('diagnostic-list').replaceChildren();
+      if (!diagnostics.length) $('diagnostic-list').append(node('p', 'No issues detected in this capture.', 'muted'));
+      diagnostics.forEach(item => {
+        const article = node('article', undefined, 'diagnostic');
+        const header = node('header');
+        const severity = ['confirmed', 'possible', 'warning', 'informational'].includes(item.severity) ? item.severity : 'informational';
+        header.append(node('span', severity, `severity ${severity}`), node('h3', item.observedBehavior || item.diagnosticId));
+        article.append(header, node('p', item.explanation));
+        if (item.rootCause) article.append(node('p', `Root cause: ${item.rootCause}`));
+        article.append(node('p', `Suggested correction: ${item.suggestedCorrection}`, 'correction'));
+        const details = node('details'); details.append(node('summary', 'Evidence & expected behavior'));
+        details.append(node('p', `Expected: ${item.expectedBehavior}`));
+        const evidence = node('ul'); (item.evidence || []).forEach(value => evidence.append(node('li', value)));
+        details.append(evidence); article.append(details); $('diagnostic-list').append(article);
+      });
+    } catch (error) {
+      $('diagnostic-count').textContent = 'Unavailable';
+      $('diagnostic-list').replaceChildren(node('p', `Diagnostics unavailable. ${error.message}`, 'muted'));
+    }
+  }
+  async function perform(action) {
+    if (state.busy) return;
+    state.busy = true; $('error').hidden = true; controls();
+    try { await action(); }
+    catch (error) { $('error').textContent = error.message; $('error').hidden = false; }
+    finally { state.busy = false; controls(); }
+  }
+  $('configuration').addEventListener('submit', event => {
+    event.preventDefault();
+    perform(async () => {
+      const result = await request(`/api/v1/${state.protocol}/simulate`, buildRequest());
+      state.original = result; renderResult(result); await diagnose(result);
+    });
+  });
+  $('apply-fault').addEventListener('click', () => perform(async () => {
+    if ($('fault').value === 'parityError' && state.original.config.sender.parity === 'none') throw new Error('This capture has no parity bit. Choose Even or Odd parity and run a new simulation first.');
+    const result = await request(`/api/v1/${state.protocol}/fault`, { simulationId: state.original.simulationId, faultType: $('fault').value, faultConfig: {} });
+    renderResult(result); await diagnose(result);
+  }));
+  $('reset').addEventListener('click', () => perform(async () => { renderResult(state.original); await diagnose(state.original); }));
+  document.querySelectorAll('[data-protocol]').forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.protocol !== state.protocol) selectProtocol(button.dataset.protocol);
+  }));
+  $('zoom').addEventListener('change', () => { if (state.current) renderWaveform(state.current); });
+  $('format').addEventListener('change', () => {
+    $('payload-help').textContent = { text: 'Enter up to 256 ASCII characters.', hex: 'Space-separated bytes, for example 48 69.', binary: 'Space-separated 8-bit bytes, for example 01001000 01101001.' }[$('format').value];
+  });
+  selectProtocol('uart');
+  request('/health').catch(() => {});
+</script>
+</body>
+</html>
