@@ -1,57 +1,54 @@
 # ProtocolLab — Submission Checklist
 
-SyntaxHacks 2026 submission deadline: January 17, 2027 at 5:00 PM ET.
+Deadline: January 17, 2027 at 5:00 PM Eastern.
+Revised with OpenAI Codex assistance. Local functionality does not establish public submission readiness.
 
-## Before Submission
+## Prepared locally
 
-- [x] UART simulation engine complete and deterministic (61 backend tests pass)
-- [x] UART backend tests pass
-- [x] UART frontend tests pass
-- [x] I²C simulation engine complete and deterministic (41 backend tests pass)
-- [x] I²C backend tests pass
-- [x] I²C frontend (config, waveform, decoding) integrated
-- [x] SPI simulation engine complete and deterministic (33 backend tests pass)
-- [x] SPI backend tests pass
-- [x] SPI frontend (config, waveform, decoding) integrated
-- [x] Waveform viewer renders real simulation events (UART + I²C + SPI)
-- [x] Decoding panel shows original payload, bits, hex, ASCII (UART + I²C + SPI)
-- [x] Diagnostic engine detects UART/I²C/SPI faults with evidence
-- [x] Fault injection is explicit, reproducible, and resettable (UART + I²C + SPI)
-- [x] Health endpoint returns 200
-- [x] Frontend/backend communication works (UART + I²C + SPI)
-- [x] Local development commands documented and working
-- [x] Build process works (frontend + backend) — verified (`vite build`, `pytest`)
-- [x] Test process works (pytest + frontend tests) — verified (147 backend + 12 frontend)
-- [x] Deployment options documented (Cloudflare Pages + Python host)
-- [x] All required project files present (see REQUIRED PROJECT FILES)
-- [x] AI_DISCLOSURE.md accurate and complete
-- [x] No hardcoded API keys or secrets
-- [x] Security review: critical and high findings resolved — Security Check complete
-- [x] Application is independently understandable, runnable, and demonstrable
-- [x] Known limitations documented in CHANGELOG.md
+- [x] UART, I²C, and SPI simulation, waveform, decoding, fault, and reset workflows implemented.
+- [x] Three-protocol demonstration entry point: /workbench.html.
+- [x] Browser click-through testing performed in this development session.
+- [x] Latest recorded backend run: 181 tests passed.
+- [x] Six standalone-workbench regression tests passed in the earlier frontend verification.
+- [x] Devpost description drafted in SUBMISSION_DRAFT.md.
+- [x] Recording script drafted in DEMO_SCRIPT.md.
+- [x] README status, demonstration steps, and simulation limits updated.
+- [x] AI disclosure names tools verified in this session.
 
-## All Required Files
+## Required before submitting
 
-- [x] README.md
-- [x] PROJECT_PLAN.md
-- [x] TASKS.md
-- [x] PRODUCT_SPEC.md
-- [x] ARCHITECTURE.md
-- [x] TECHNICAL_DECISIONS.md
-- [x] API_CONTRACT.md
-- [x] SIMULATION_ENGINE.md
-- [x] PROTOCOL_SPECIFICATIONS.md
-- [x] DIAGNOSTICS_DESIGN.md
-- [x] TEST_STRATEGY.md
-- [x] SECURITY_REVIEW.md
-- [x] DEPLOYMENT.md
-- [x] AI_DISCLOSURE.md
-- [x] SUBMISSION_CHECKLIST.md
-- [x] CHANGELOG.md
+- [ ] Deploy a public site with a reachable backend.
+- [ ] Make the public entry point open the polished three-protocol workbench.
+- [ ] Verify simulation, faults, diagnostics, and reset at the deployed URL.
+- [ ] Verify public repository access while signed out.
+- [ ] Confirm the public repository contains final source and working setup steps.
+- [ ] Rerun backend/frontend tests and build from the final submission revision.
+- [ ] Review public files for accidentally included secrets or private material.
+- [ ] Personalize and approve SUBMISSION_DRAFT.md; remove owner-review notes before pasting.
+- [ ] Add the public live link and repository link to Devpost.
+- [ ] Include third-party tools and their uses in the Devpost description.
+- [ ] Owner confirms original work satisfies the event build window.
+- [ ] Owner confirms student eligibility and adds every teammate's Devpost profile.
+- [ ] Review applicable prize tracks and select only those whose conditions are met.
+- [ ] Submit on Devpost before the deadline and verify the published entry.
 
-## Acceptance Gates
+## Recommended
 
-- [x] GATE-0: UART milestone accepted
-- [x] GATE-1: I²C milestone accepted
-- [x] GATE-2: SPI milestone — optional, complete
-- [x] GATE-3: Submission ready (SyntaxHacks 2026 window, Jan 17 2027 5:00 PM ET)
+- [ ] Record and upload a working demo no longer than three minutes.
+- [ ] Verify video access without sign-in or approval.
+- [ ] Add screenshots of a clean capture and a diagnosed fault.
+- [ ] Ask someone unfamiliar with the project to follow the public demo steps.
+
+## Documentation follow-up
+
+- [ ] Reconcile older architecture, simulation-engine, and deployment documents with current source.
+- [ ] Complete the production deployment record in DEPLOYMENT.md.
+- [ ] Have the task-board owner reconcile stale TASKS.md statuses.
+- [ ] Review AI_DISCLOSURE.md for tools/assets used before this session.
+
+## Official references
+
+- https://syntax-hacks-2026.devpost.com/
+- https://syntax-hacks-2026.devpost.com/rules
+
+Submission readiness: PENDING PUBLIC DEPLOYMENT, LINK VERIFICATION, AND OWNER REVIEW.

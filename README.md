@@ -12,13 +12,41 @@ Its primary differentiator is deterministic, evidence-backed debugging.
 
 ## Status
 
-- **P0 UART**: implementation in progress (see TASKS.md)
-- **P1 I²C**: not started (requires UART acceptance first)
-- **P2 SPI**: optional (only if time permits)
+- **UART, I²C, and SPI**: implemented in the standalone HTML workbench,
+  with backend simulations, interactive waveforms, decoding, and fault controls.
+- **Local demonstration**: run the backend and open `/workbench.html`.
+- **Public demonstration**: deployment and anonymous access verification remain pending.
+- Latest recorded backend verification in this development session: **181 tests passed**.
+  Rerun the test commands below before the final submission.
+
+## Who It Helps
+
+ProtocolLab is designed for students learning embedded communication and people
+practicing protocol debugging without physical hardware. It connects configuration,
+timed signal events, decoded bytes, and diagnostic evidence in one workbench.
+
+## Quick Demonstration
+
+1. Open `/workbench.html` with the backend running.
+2. Keep UART at 9600 baud, 8 data bits, no parity, and 1 stop bit.
+3. Transmit `Hi`; inspect hexadecimal `48 69` and the waveform intervals.
+4. Apply **Stop bit held low** and examine the diagnostic evidence.
+5. Choose **Restore original** to return to the preserved capture.
+6. Switch to I²C or SPI to explore their signal lanes and fault scenarios.
+
+## Simulation Limits
+
+This is a digital teaching simulator, not a physical logic analyzer. It does not
+model analog voltage, electrical noise, or real connected devices. I²C reads and
+SPI MISO use simulated zero-byte responses. Run IDs vary; signal behavior and
+simulated timing repeat for the same inputs. Captures are stored in server memory
+and disappear when the backend restarts. The React interface at `/` supports a
+different feature set; use `/workbench.html` for the three-protocol demonstration.
 
 ## Technology Stack
 
-Frontend: React, TypeScript, Vite, Tailwind CSS, SVG-based waveform rendering.
+Workbench: HTML, CSS, JavaScript, SVG, and the Web Animations API.
+Additional frontend: React, TypeScript, Vite, and Tailwind CSS.
 Backend: Python, FastAPI, Pydantic, pytest.
 Storage: SQLite only if required for persistence.
 
